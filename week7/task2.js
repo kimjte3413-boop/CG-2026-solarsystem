@@ -1,487 +1,419 @@
-/* Compare local rasterization, direct ray tracing, and path tracing. */
+/* 실습 2 시작 코드: 같은 장면의 local → ray → path, 고해상도 성능 실험. */
 (() => {
   'use strict';
-  const W = Week7, canvas = document.querySelector('#canvas');
-  const gl = W.context(canvas), status = document.querySelector('#status');
-  const profileLabel = document.querySelector('#profile');
-  if (!gl) {
-    status.textContent = 'WebGL2를 사용할 수 없습니다.';
-    return;
-  }
-  const vertexSource = `#version 300 es
-  void main() {
-    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-  }`;
-  const raySource = `#version 300 es
-  precision highp float;
-  precision highp int;
-  uniform vec2 uResolution;
-  uniform int uMode, uSamples, uBounces, uAdvanced;
-  uniform vec3 uEye, uLightPositions[3], uLightColors[3];
-  out vec4 outColor;
-  const float EPS = 0.002;
-  const float PI = 3.14159265;
-  vec3 centerOf(int id) {
-    if (id == 0) return vec3(-1.45, -0.22, -3.2);
-    if (id == 1) return vec3(0.0, -0.32, -3.7);
-    if (id == 2) return vec3(1.35, -0.2, -3.15);
-    return vec3(-0.25, 0.52, -2.45);
-  }
-  float radiusOf(int id) { return id == 0 ? 0.78 : id == 1 ? 0.67 : id == 2 ? 0.8 : 0.48; }
-  vec3 colorOf(int id) {
-    if (id == 0) return vec3(0.78, 0.16, 0.1);
-    if (id == 1) return vec3(0.12, 0.38, 0.78);
-    if (id == 2) return vec3(0.8, 0.56, 0.18);
-    return vec3(0.42, 0.82, 0.9);
-  }
-  float sphereHit(vec3 ro, vec3 rd, vec3 center, float radius) {
-    vec3 oc = ro - center;
-    float halfB = dot(oc, rd);
-    float disc = halfB * halfB - dot(oc, oc) + radius * radius;
-    if (disc < 0.0) return -1.0;
-    float root = sqrt(disc), t = -halfB - root;
-    if (t > EPS) return t;
-    t = -halfB + root;
-    return t > EPS ? t : -1.0;
-  }
-  float sceneHit(vec3 ro, vec3 rd, out int id, out vec3 normal) {
-    float closest = 1e20;
-    id = -1;
-    normal = vec3(0.0, 1.0, 0.0);
-    for (int i = 0; i < 4; i++) {
-      float t = sphereHit(ro, rd, centerOf(i), radiusOf(i));
-      if (t > EPS && t < closest) {
-        closest = t;
-        id = i;
-        normal = normalize(ro + t * rd - centerOf(i));
-      }
-    }
-    if (abs(rd.y) > 1e-5) {
-      float t = (-1.05 - ro.y) / rd.y;
-      if (t > EPS && t < closest) { closest = t; id = 4; normal = vec3(0.0, 1.0, 0.0); }
-    }
-    if (abs(rd.z) > 1e-5) {
-      float t = (-6.2 - ro.z) / rd.z;
-      if (t > EPS && t < closest) { closest = t; id = 5; normal = vec3(0.0, 0.0, 1.0); }
-    }
-    return id < 0 ? -1.0 : closest;
-  }
-  vec3 albedoAt(int id, vec3 p) {
-    if (id < 4) return colorOf(id);
-    float grid = min(min(fract(p.x * 1.4), 1.0 - fract(p.x * 1.4)),
-                     min(fract(p.z * 1.4), 1.0 - fract(p.z * 1.4)));
-    if (id == 5) grid = min(min(fract(p.x * 1.4), 1.0 - fract(p.x * 1.4)),
-                            min(fract(p.y * 1.4), 1.0 - fract(p.y * 1.4)));
-    vec3 base = id == 5 ? vec3(0.35, 0.075, 0.045) : vec3(0.32, 0.35, 0.39);
-    return grid < 0.022 ? base * 0.38 : base;
-  }
-  bool shadowed(vec3 p, vec3 n, vec3 lightPosition, float distanceToLight) {
-    int blocker;
-    vec3 blockerNormal;
-    float t = sceneHit(p + n * 0.006, normalize(lightPosition - p), blocker, blockerNormal);
-    return blocker >= 0 && t > 0.0 && t < distanceToLight - 0.012;
-  }
-  vec3 directLight(vec3 p, vec3 n, vec3 viewDir, int id) {
-    vec3 base = albedoAt(id, p), result = base * 0.035;
-    if (id == 5) result += vec3(0.025, 0.004, 0.002);
-    for (int i = 0; i < 3; i++) {
-      vec3 delta = uLightPositions[i] - p;
-      float distanceToLight = length(delta);
-      vec3 l = delta / distanceToLight;
-      float diffuse = max(dot(n, l), 0.0);
-      if (diffuse <= 0.0 || shadowed(p, n, uLightPositions[i], distanceToLight)) continue;
-      vec3 h = normalize(l + viewDir);
-      float specular = pow(max(dot(n, h), 0.0), id == 2 ? 80.0 : 28.0);
-      result += (base * diffuse + vec3(0.23) * specular) *
-                uLightColors[i] * (1.6 / (1.0 + 0.12 * distanceToLight * distanceToLight));
-    }
-    return result;
-  }
-  float randomValue(vec2 pixel, float seed) {
-    return fract(sin(dot(pixel + seed, vec2(12.9898, 78.233))) * 43758.5453);
-  }
-  vec3 randomHemisphere(vec3 n, vec2 pixel, float seed) {
-    float r1 = randomValue(pixel, seed), r2 = randomValue(pixel, seed + 17.31);
-    float phi = 2.0 * PI * r1, z = sqrt(1.0 - r2), radius = sqrt(r2);
-    vec3 helper = abs(n.y) < 0.95 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0);
-    vec3 tangent = normalize(cross(helper, n)), bitangent = cross(n, tangent);
-    return normalize(tangent * cos(phi) * radius + bitangent * sin(phi) * radius + n * z);
-  }
-  vec3 environment(vec3 rd) {
-    return mix(vec3(0.035, 0.045, 0.065), vec3(0.2, 0.31, 0.47), max(rd.y, 0.0) * 0.8);
-  }
-  vec3 traceRay(vec3 ro, vec3 rd, vec2 pixel, float seed) {
-    vec3 result = vec3(0.0), throughput = vec3(1.0);
-    int id;
-    vec3 n;
-    for (int bounce = 0; bounce < 5; bounce++) {
-      if (bounce >= uBounces) break;
-      float t = sceneHit(ro, rd, id, n);
-      if (t < 0.0) { result += throughput * environment(rd); break; }
-      vec3 p = ro + t * rd;
-      if (id == 2 && uAdvanced == 1) {
-        result += throughput * vec3(0.9, 0.72, 0.42) * 0.08;
-        throughput *= vec3(0.84, 0.76, 0.55);
-        rd = reflect(rd, n);
-        ro = p + n * 0.008;
-        continue;
-      }
-      if (id == 3 && uAdvanced == 1) {
-        float entering = dot(rd, n) < 0.0 ? 1.0 : -1.0;
-        vec3 orientedN = n * entering;
-        float eta = entering > 0.0 ? 1.0 / 1.48 : 1.48;
-        vec3 refracted = refract(rd, orientedN, eta);
-        float fresnel = 0.12 + 0.72 * pow(1.0 - max(dot(-rd, orientedN), 0.0), 5.0);
-        if (dot(refracted, refracted) < 1e-5 || randomValue(pixel, seed + float(bounce)) < fresnel) {
-          rd = reflect(rd, orientedN);
-          ro = p + orientedN * 0.008;
-        } else {
-          rd = normalize(refracted);
-          ro = p - orientedN * 0.008;
-          throughput *= vec3(0.78, 0.94, 0.98);
-        }
-        continue;
-      }
-      result += throughput * directLight(p, n, -rd, id);
-      if (uMode == 1) break;
-      throughput *= albedoAt(id, p) * 0.62;
-      if (bounce > 1 && randomValue(pixel, seed + float(bounce) * 9.0) > 0.78) break;
-      rd = randomHemisphere(n, pixel, seed + float(bounce) * 37.0);
-      ro = p + n * 0.008;
-    }
-    return result;
-  }
-  void main() {
-    vec2 uv = (2.0 * gl_FragCoord.xy - uResolution) / uResolution.y;
-    vec3 eye = uEye;
-    vec3 forward = normalize(vec3(0.0, -0.11, -1.0));
-    vec3 right = normalize(cross(forward, vec3(0.0, 1.0, 0.0)));
-    vec3 up = cross(right, forward);
-    vec3 rd = normalize(forward * 1.65 + uv.x * right + uv.y * up);
-    vec3 color = vec3(0.0);
-    int samples = uMode == 1 ? 1 : uSamples;
-    for (int sampleIndex = 0; sampleIndex < 32; sampleIndex++) {
-      if (sampleIndex >= samples) break;
-      color += traceRay(eye, rd, gl_FragCoord.xy, float(sampleIndex) * 13.7);
-    }
-    color /= float(samples);
-    color = color / (1.0 + color);
-    outColor = vec4(pow(max(color, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);
-  }`;
-  const localVertex = `#version 300 es
-  layout(location=0) in vec3 aPosition;
+  const cv=document.querySelector('#cv'),gl=D.context(cv);
+  if(!gl)return;
+  const camera=[0,0.05,4.5],target=[0,0,-1],light=[0,1.78,-1.7];
+  const S=D.UI('#ui',[
+    {id:'mode',type:'select',label:'화면',value:'0',options:[
+      {value:'0',label:'① Local: 삼각형 + 직접광'},
+      {value:'1',label:'② Ray tracing: 그림자 광선'},
+      {value:'2',label:'③ Path tracing: 확산 반사'}]},
+    {id:'resolution',type:'select',label:'측정 해상도',value:'320',options:[
+      {value:'320',label:'320 × 180'}, {value:'640',label:'640 × 360'},
+      {value:'960',label:'960 × 540'}, {value:'1280',label:'1280 × 720'},
+      {value:'1920',label:'1920 × 1080 (고부하)'}]},
+    {id:'samples',type:'select',label:'Path 표본/픽셀',value:'8',options:[
+      {value:'4',label:'4개'}, {value:'8',label:'8개'}, {value:'16',label:'16개'},
+      {value:'32',label:'32개 (고부하)'}]},
+    {id:'bounces',type:'select',label:'Path 최대 반사',value:'2',options:[
+      {value:'1',label:'1회'}, {value:'2',label:'2회'}, {value:'3',label:'3회'}, {value:'4',label:'4회'}]},
+    {id:'advanced',type:'check',label:'거울·굴절·환경 반사',value:true}
+  ]);
+  const profileLabel=document.querySelector('#profile');
+  const profileKey='week7-render-profile-v2';
+  let initialized=false;
+  const rasterVS=`#version 300 es
+  layout(location=0) in vec3 aPos;
   layout(location=1) in vec3 aNormal;
-  uniform mat4 uMVP, uModel;
-  out vec3 vPosition, vNormal;
-  void main() {
-    vec4 world = uModel * vec4(aPosition, 1.0);
-    vPosition = world.xyz;
-    vNormal = mat3(uModel) * aNormal;
-    gl_Position = uMVP * vec4(aPosition, 1.0);
-  }`;
-  const localFragment = `#version 300 es
+  layout(location=2) in vec3 aColor;
+  uniform mat4 uVP;
+  out vec3 vPos,vNormal,vColor;
+  void main(){vPos=aPos;vNormal=aNormal;vColor=aColor;gl_Position=uVP*vec4(aPos,1.0);}`;
+  const rasterFS=`#version 300 es
   precision highp float;
-  in vec3 vPosition, vNormal;
-  uniform vec3 uColor, uEye, uLightPositions[3], uLightColors[3];
+  in vec3 vPos,vNormal,vColor;
   out vec4 outColor;
-  void main() {
-    vec3 n = normalize(vNormal), v = normalize(uEye - vPosition);
-    vec3 color = uColor * 0.07;
-    for (int i = 0; i < 3; i++) {
-      vec3 delta = uLightPositions[i] - vPosition;
-      float distanceToLight = length(delta);
-      vec3 l = delta / distanceToLight, h = normalize(l + v);
-      float diffuse = max(dot(n, l), 0.0);
-      float specular = pow(max(dot(n, h), 0.0), 28.0);
-      color += (uColor * diffuse + vec3(0.15) * specular) * uLightColors[i] /
-               (1.0 + 0.12 * distanceToLight * distanceToLight);
-    }
-    color = color / (1.0 + color);
-    outColor = vec4(pow(max(color, vec3(0.0)), vec3(1.0 / 2.2)), 1.0);
+  vec3 tone(vec3 c){return pow(c/(1.0+c),vec3(1.0/2.2));}
+  void main(){
+    if(vColor.r>2.0){outColor=vec4(tone(vColor),1.0);return;}
+    vec3 d=vec3(0.0,1.78,-1.7)-vPos;
+    float n=max(dot(normalize(vNormal),normalize(d)),0.0);
+    vec3 c=vColor*(0.025+16.0*n/(1.0+0.25*dot(d,d)));
+    outColor=vec4(tone(c),1.0);
   }`;
-
-  let rayProgram, localProgram;
-  try {
-    rayProgram = W.program(gl, vertexSource, raySource);
-    localProgram = W.program(gl, localVertex, localFragment);
-  } catch (error) {
-    status.textContent = `셰이더 오류: ${error.message}`;
-    return;
+  const rayVS=`#version 300 es
+  layout(location=0) in vec2 aPos;
+  void main(){gl_Position=vec4(aPos,0.0,1.0);}`;
+  const rayFS=`#version 300 es
+  precision highp float;
+  uniform vec2 uRes;
+  uniform int uMode,uSamples,uBounces,uAdvanced;
+  out vec4 outColor;
+  const float PI=3.14159265359;
+  struct Hit{float t;vec3 p,n,color;int id;};
+  void trace(vec3 ro,vec3 rd,out Hit h){
+    h.t=1e20;h.id=-1;h.p=vec3(0);h.n=vec3(0);h.color=vec3(0);
+    for(int i=0;i<3;i++){
+      vec3 c=i==0?vec3(-0.65,-0.70,-1.75):i==1?vec3(0.84,-0.97,-2.25):vec3(0.05,-0.99,-0.53);
+      float r=i==0?0.70:i==1?0.43:0.40;
+      vec3 oc=ro-c;float b=dot(oc,rd),d=b*b-dot(oc,oc)+r*r;
+      if(d<0.0)continue;
+      float t=-b-sqrt(d);if(t<0.003)t=-b+sqrt(d);
+      if(t>0.003&&t<h.t){h.t=t;h.p=ro+t*rd;h.n=normalize(h.p-c);h.color=i==0?vec3(0.76,0.78,0.72):i==1?vec3(0.27,0.52,0.86):vec3(0.75,0.90,0.98);h.id=i;}
+    }
+    for(int i=0;i<5;i++){
+      vec3 n;float plane,denom,orig;
+      if(i==0){n=vec3(0,1,0);plane=-1.4;denom=rd.y;orig=ro.y;}
+      else if(i==1){n=vec3(1,0,0);plane=-2.0;denom=rd.x;orig=ro.x;}
+      else if(i==2){n=vec3(-1,0,0);plane=2.0;denom=rd.x;orig=ro.x;}
+      else if(i==3){n=vec3(0,-1,0);plane=2.0;denom=rd.y;orig=ro.y;}
+      else{n=vec3(0,0,1);plane=-3.5;denom=rd.z;orig=ro.z;}
+      if(abs(denom)<0.00001)continue;
+      float t=(plane-orig)/denom;if(t<0.003||t>=h.t)continue;
+      vec3 p=ro+t*rd;
+      if(abs(p.x)>2.001||p.y< -1.401||p.y>2.001||p.z< -3.501||p.z>1.501)continue;
+      h.t=t;h.p=p;h.n=n;h.id=i+3;
+      h.color=i==1?vec3(0.88,0.15,0.10):i==2?vec3(0.12,0.68,0.30):vec3(0.76,0.75,0.69);
+    }
   }
-  const R = W.uniforms(gl, rayProgram, [
-    'uResolution', 'uMode', 'uSamples', 'uBounces', 'uAdvanced', 'uEye',
-    'uLightPositions[0]', 'uLightPositions[1]', 'uLightPositions[2]',
-    'uLightColors[0]', 'uLightColors[1]', 'uLightColors[2]'
-  ]);
-  const L = W.uniforms(gl, localProgram, [
-    'uMVP', 'uModel', 'uColor', 'uEye',
-    'uLightPositions[0]', 'uLightPositions[1]', 'uLightPositions[2]',
-    'uLightColors[0]', 'uLightColors[1]', 'uLightColors[2]'
-  ]);
-  const sphere = W.mesh(gl, W.sphere(24));
-  const floor = W.mesh(gl, {
-    positions: new Float32Array([-8, -1.05, 2, 8, -1.05, 2, 8, -1.05, -8, -8, -1.05, -8]),
-    normals: new Float32Array([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0]),
-    indices: new Uint16Array([0, 2, 1, 0, 3, 2])
-  });
-  const bodies = [
-    { position: [-1.45, -0.22, -3.2], radius: 0.78, color: [0.78, 0.16, 0.1] },
-    { position: [0, -0.32, -3.7], radius: 0.67, color: [0.12, 0.38, 0.78] },
-    { position: [1.35, -0.2, -3.15], radius: 0.8, color: [0.8, 0.56, 0.18] },
-    { position: [-0.25, 0.52, -2.45], radius: 0.48, color: [0.42, 0.82, 0.9] }
-  ];
-  const eye = [0, 1.35, 7.5];
-  const lightPositions = [[-3.2, 4.2, 1.0], [3.8, 2.3, -2.0], [0.2, 4.0, -6.0]];
-  const lightColors = [[1.0, 0.83, 0.68], [0.55, 0.72, 1.0], [1.0, 0.38, 0.23]];
-  const byId = id => document.querySelector(`#${id}`);
-  const renderer = byId('renderer'), resolution = byId('resolution');
-  const samples = byId('samples'), bounces = byId('bounces'), advanced = byId('advanced');
-  const timerExtension = gl.getExtension('EXT_disjoint_timer_query_webgl2');
-  const timerAvailable = !!timerExtension;
-  let width = 320, height = 180, initialized = false, measuring = false;
-  const profilePrefix = 'week7-render-profile-v1';
-  function deviceKey() {
-    const mobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-    const cores = Math.max(1, navigator.hardwareConcurrency || 2);
-    const memory = navigator.deviceMemory || 0;
-    const tier = mobile ? 'mobile' : cores >= 12 ? 'desktop-high' : cores >= 6 ? 'desktop-mid' : 'desktop-low';
-    return `${profilePrefix}:${tier}:${Math.round(memory) || 'unknown'}:${cores}`;
+  bool lamp(Hit h){return h.id==6&&abs(h.p.x)<0.45&&abs(h.p.z+1.7)<0.35;}
+  float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+  vec2 rand2(vec2 seed){return vec2(hash(seed),hash(seed+vec2(19.17,47.31)));}
+  vec3 direct(Hit h,vec3 lightPos){
+    vec3 d=lightPos-h.p;float dist=length(d);vec3 L=d/dist;
+    float n=max(dot(h.n,L),0.0);if(n<=0.0)return vec3(0);
+    Hit block;trace(h.p+h.n*0.008,L,block);
+    if(block.id>=0&&block.t<dist-0.02)return vec3(0);
+    return h.color*(16.0*n/(1.0+0.25*dist*dist));
   }
-  function parseResolution(value) {
-    const [w, h] = value.split('x').map(Number);
-    return [w, h];
+  // 분석용 환경 조명: 보이지 않는 밝은 창·천장 줄무늬가 반사 방향에 나타난다.
+  vec3 sky(vec3 rd){
+    vec3 base=mix(vec3(0.015,0.025,0.05),vec3(0.24,0.38,0.56),smoothstep(-0.3,0.8,rd.y));
+    float window=smoothstep(0.94,0.99,dot(rd,normalize(vec3(-0.7,0.5,0.5))));
+    float strip=smoothstep(0.985,0.999,abs(rd.x))*smoothstep(0.1,0.6,rd.y);
+    return base+vec3(2.4,2.1,1.7)*window+vec3(0.6,0.8,1.2)*strip;
   }
-  function readSettings() {
-    return {
-      renderer: renderer.value,
-      resolution: resolution.value,
-      samples: Number(samples.value),
-      bounces: Number(bounces.value),
-      advanced: advanced.value
-    };
+  vec3 rayColor(vec3 ro,vec3 rd){
+    vec3 radiance=vec3(0),weight=vec3(1);
+    for(int bounce=0;bounce<4;bounce++){
+      Hit h;trace(ro,rd,h);
+      if(h.id<0){radiance+=weight*sky(rd);break;}
+      if(lamp(h)){radiance+=weight*vec3(5.0,4.5,3.6);break;}
+      if(uAdvanced==1&&h.id==0&&bounce<3){
+        radiance+=weight*direct(h,vec3(0,1.78,-1.7))*0.10;
+        weight*=vec3(0.88,0.91,0.93);
+        rd=reflect(rd,h.n);ro=h.p+h.n*0.008;continue;
+      }
+      if(uAdvanced==1&&h.id==2&&bounce<3){
+        bool entering=dot(rd,h.n)<0.0;
+        vec3 N=entering?h.n:-h.n;
+        radiance+=weight*(vec3(0.025,0.035,0.045)+sky(reflect(rd,N))*0.06);
+        vec3 next=refract(rd,N,entering?1.0/1.45:1.45);
+        if(length(next)<0.01)next=reflect(rd,N);
+        rd=normalize(next);ro=h.p+rd*0.008;
+        weight*=vec3(0.96,0.98,1.0);continue;
+      }
+      radiance+=weight*(h.color*0.025+direct(h,vec3(0,1.78,-1.7)));
+      break;
+    }
+    return radiance;
   }
-  function applySettings(settings) {
-    renderer.value = settings.renderer;
-    resolution.value = settings.resolution;
-    samples.value = String(settings.samples);
-    bounces.value = String(settings.bounces);
-    advanced.value = settings.advanced;
-    byId('samples-value').textContent = samples.value;
-    byId('bounces-value').textContent = `${bounces.value}회`;
-    [width, height] = parseResolution(resolution.value);
+  vec3 path(vec3 ro,vec3 rd,int sampleIndex){
+    vec3 radiance=vec3(0),weight=vec3(1);
+    for(int bounce=0;bounce<5;bounce++){
+      Hit h;trace(ro,rd,h);
+      if(h.id<0){radiance+=weight*sky(rd);break;}
+      if(lamp(h)){radiance+=weight*vec3(5.0,4.5,3.6);break;}
+      vec2 seed=gl_FragCoord.xy+vec2(float(sampleIndex)*73.3,float(bounce)*137.9);
+      vec2 lightRand=rand2(seed+vec2(3.1,8.4));
+      vec3 lightPos=vec3((lightRand.x-0.5)*0.9,1.78,-1.7+(lightRand.y-0.5)*0.7);
+      if(uAdvanced==0||h.id!=2)radiance+=weight*direct(h,lightPos)*(uAdvanced==1&&h.id==0?0.10:1.0);
+      if(bounce>=uBounces){
+        if(uAdvanced==1&&h.id==2)radiance+=weight*(vec3(0.025,0.035,0.045)+sky(reflect(rd,h.n))*0.12);
+        break;
+      }
+      if(uAdvanced==1&&h.id==0){
+        rd=reflect(rd,h.n);ro=h.p+h.n*0.008;weight*=vec3(0.88,0.91,0.93);continue;
+      }
+      if(uAdvanced==1&&h.id==2){
+        bool entering=dot(rd,h.n)<0.0;
+        vec3 N=entering?h.n:-h.n;
+        radiance+=weight*(vec3(0.025,0.035,0.045)+sky(reflect(rd,N))*0.06);
+        vec3 next=refract(rd,N,entering?1.0/1.45:1.45);
+        if(length(next)<0.01)next=reflect(rd,N);
+        rd=normalize(next);ro=h.p+rd*0.008;weight*=vec3(0.96,0.98,1.0);continue;
+      }
+      vec2 r=rand2(seed);float a=2.0*PI*r.x,rad=sqrt(r.y);
+      vec3 T=normalize(cross(abs(h.n.y)<0.9?vec3(0,1,0):vec3(1,0,0),h.n));
+      vec3 B=cross(h.n,T);
+      rd=normalize(T*(rad*cos(a))+B*(rad*sin(a))+h.n*sqrt(1.0-r.y));
+      ro=h.p+h.n*0.008;
+      weight*=h.color;
+    }
+    return radiance;
   }
-  function chooseInitialProfile(pathMilliseconds) {
-    const estimated = multiplier => pathMilliseconds * multiplier;
-    let profile;
-    if (estimated(192) < 120) profile = { renderer: 'path', resolution: '1280x720', samples: 16, bounces: 3, advanced: '1' };
-    else if (estimated(36) < 120) profile = { renderer: 'path', resolution: '960x540', samples: 8, bounces: 2, advanced: '1' };
-    else if (estimated(8) < 120) profile = { renderer: 'ray', resolution: '640x360', samples: 4, bounces: 2, advanced: '1' };
-    else profile = { renderer: 'ray', resolution: '320x180', samples: 4, bounces: 1, advanced: '0' };
-    return profile;
+  vec3 tone(vec3 c){return pow(max(c/(1.0+c),vec3(0)),vec3(1.0/2.2));}
+  void main(){
+    vec2 uv=(2.0*gl_FragCoord.xy-uRes)/uRes.y;
+    vec3 eye=vec3(0,0.05,4.5),target=vec3(0,0,-1);
+    vec3 fwd=normalize(target-eye),right=normalize(cross(fwd,vec3(0,1,0))),up=cross(right,fwd);
+    vec3 rd=normalize(1.7*fwd+uv.x*right+uv.y*up);
+    vec3 col;
+    if(uMode==1){
+      col=rayColor(eye,rd);
+    }else{
+      col=vec3(0);
+      for(int s=0;s<32;s++){
+        if(s>=uSamples)break;
+        col+=path(eye,rd,s);
+      }
+      col/=float(uSamples);
+    }
+    outColor=vec4(tone(col),1.0);
+  }`;
+  const rasterProgram=D.program(gl,rasterVS,rasterFS),rayProgram=D.program(gl,rayVS,rayFS);
+  const rayU=D.uniforms(gl,rayProgram,['uRes','uMode','uSamples','uBounces','uAdvanced']);
+  const rasterVP=gl.getUniformLocation(rasterProgram,'uVP');
+  const verts=[];
+  function vertex(p,n,c){verts.push(...p,...n,...c);}
+  function quad(a,b,c,d,n,color){for(const p of [a,b,c,a,c,d])vertex(p,n,color);}
+  const cream=[0.76,0.75,0.69],red=[0.88,0.15,0.10],green=[0.12,0.68,0.30];
+  quad([-2,-1.4,1.5],[2,-1.4,1.5],[2,-1.4,-3.5],[-2,-1.4,-3.5],[0,1,0],cream);
+  quad([-2,-1.4,-3.5],[-2,-1.4,1.5],[-2,2,1.5],[-2,2,-3.5],[1,0,0],red);
+  quad([2,-1.4,1.5],[2,-1.4,-3.5],[2,2,-3.5],[2,2,1.5],[-1,0,0],green);
+  quad([-2,2,-3.5],[2,2,-3.5],[2,2,1.5],[-2,2,1.5],[0,-1,0],cream);
+  quad([-2,-1.4,-3.5],[2,-1.4,-3.5],[2,2,-3.5],[-2,2,-3.5],[0,0,1],cream);
+  quad([-0.45,1.991,-2.05],[0.45,1.991,-2.05],[0.45,1.991,-1.35],[-0.45,1.991,-1.35],[0,-1,0],[5,4.5,3.6]);
+  function sphere(center,r,color){
+    const rings=22,steps=32;
+    function point(i,j){const phi=Math.PI*i/rings,theta=2*Math.PI*j/steps;return [Math.sin(phi)*Math.cos(theta),Math.cos(phi),Math.sin(phi)*Math.sin(theta)];}
+    for(let i=0;i<rings;i++)for(let j=0;j<steps;j++){
+      const a=point(i,j),b=point(i+1,j),c=point(i+1,j+1),d=point(i,j+1);
+      for(const n of [a,b,c,a,c,d])vertex(center.map((v,k)=>v+r*n[k]),n,color);
+    }
   }
-  function persistSettings() {
-    try { localStorage.setItem(deviceKey(), JSON.stringify(readSettings())); }
-    catch (error) { status.textContent = `기기 설정 저장 실패: ${error.message}`; }
+  sphere([-0.65,-0.70,-1.75],0.70,[0.76,0.78,0.72]);
+  sphere([0.84,-0.97,-2.25],0.43,[0.27,0.52,0.86]);
+  sphere([0.05,-0.99,-0.53],0.40,[0.75,0.90,0.98]);
+  const meshCount=verts.length/9;
+  const meshVao=gl.createVertexArray();gl.bindVertexArray(meshVao);
+  const meshBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,meshBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(verts),gl.STATIC_DRAW);
+  for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,i*12);}
+  const quadVao=gl.createVertexArray();gl.bindVertexArray(quadVao);
+  const quadBuffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quadBuffer);
+  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,1,1,-1,-1,1,1,-1,1]),gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+  gl.bindVertexArray(null);
+  const projection=D.M4.perspective(D.M4.create(),2*Math.atan(1/1.7),16/9,0.1,50);
+  const view=D.M4.lookAt(D.M4.create(),camera,target,[0,1,0]);
+  const vp=D.M4.multiply(D.M4.create(),projection,view);
+  function draw(mode){
+    const w=Number(S.resolution);if(cv.width!==w){cv.width=w;cv.height=w*9/16;}
+    gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0.018,0.025,0.045,1);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    if(mode===0){
+      gl.enable(gl.DEPTH_TEST);gl.useProgram(rasterProgram);gl.uniformMatrix4fv(rasterVP,false,vp);
+      gl.bindVertexArray(meshVao);gl.drawArrays(gl.TRIANGLES,0,meshCount);
+    }else{
+      gl.disable(gl.DEPTH_TEST);gl.useProgram(rayProgram);
+      gl.uniform2f(rayU.uRes,cv.width,cv.height);
+      gl.uniform1i(rayU.uMode,mode);
+      gl.uniform1i(rayU.uSamples,Number(S.samples));
+      gl.uniform1i(rayU.uBounces,Number(S.bounces));
+      gl.uniform1i(rayU.uAdvanced,S.advanced?1:0);
+      gl.bindVertexArray(quadVao);gl.drawArrays(gl.TRIANGLES,0,6);
+    }
+    gl.bindVertexArray(null);
   }
-  function setupCanvas() {
-    canvas.width = width;
-    canvas.height = height;
-    canvas.style.aspectRatio = `${width} / ${height}`;
-    gl.viewport(0, 0, width, height);
+  function median(a){const b=[...a].sort((x,y)=>x-y);return b[Math.floor(b.length/2)];}
+  const names=['Local','Ray tracing','Path tracing'];
+  const status=document.querySelector('#status'),result=document.querySelector('#result');
+  const timer=gl.getExtension('EXT_disjoint_timer_query_webgl2');
+  const onePixel=new Uint8Array(4);
+  let measuring=false,lastKey='';
+  function readSettings(){
+    return {mode:S.mode,resolution:S.resolution,samples:S.samples,bounces:S.bounces,advanced:S.advanced};
   }
-  function setUniforms(program, uniforms, mode) {
-    gl.useProgram(program);
-    if (mode !== 'local') {
-      gl.uniform2f(R.uResolution, width, height);
-      gl.uniform1i(R.uMode, mode === 'ray' ? 1 : 2);
-      gl.uniform1i(R.uSamples, Number(samples.value));
-      gl.uniform1i(R.uBounces, Number(bounces.value));
-      gl.uniform1i(R.uAdvanced, Number(advanced.value));
-      gl.uniform3fv(R['uLightPositions[0]'], lightPositions[0]);
-      gl.uniform3fv(R['uLightPositions[1]'], lightPositions[1]);
-      gl.uniform3fv(R['uLightPositions[2]'], lightPositions[2]);
-      gl.uniform3fv(R['uLightColors[0]'], lightColors[0]);
-      gl.uniform3fv(R['uLightColors[1]'], lightColors[1]);
-      gl.uniform3fv(R['uLightColors[2]'], lightColors[2]);
-      gl.uniform3fv(R.uEye, eye);
+  function validProfile(profile){
+    return profile&&['0','1','2'].includes(profile.mode)&&
+      ['320','640','960','1280','1920'].includes(profile.resolution)&&
+      ['4','8','16','32'].includes(profile.samples)&&
+      ['1','2','3','4'].includes(profile.bounces)&&typeof profile.advanced==='boolean';
+  }
+  function applyProfile(profile){
+    for(const id of ['mode','resolution','samples','bounces']){
+      S[id]=profile[id];
+      document.querySelector(`#ui .ctl[data-id="${id}"] select`).value=S[id];
+    }
+    S.advanced=profile.advanced;
+    document.querySelector('#ui .ctl[data-id="advanced"] input').checked=S.advanced;
+  }
+  function profileSummary(profile){
+    const mode=['Local','Ray tracing','Path tracing'][Number(profile.mode)];
+    return `${mode} · ${profile.resolution}×${Number(profile.resolution)*9/16} · ${profile.samples}표본 · ${profile.bounces}회 반사 · 고급 효과 ${profile.advanced?'켬':'끔'}`;
+  }
+  function saveProfile(profile){
+    try{
+      localStorage.setItem(profileKey,JSON.stringify(profile));
+      return true;
+    }catch(error){
+      status.textContent=`이 브라우저에 설정을 저장하지 못했습니다: ${error.message}`;
+      return false;
+    }
+  }
+  function estimateTime(profile,baseline){
+    const pixelScale=(Number(profile.resolution)/320)**2;
+    if(profile.mode==='2'){
+      return baseline.path*pixelScale*(Number(profile.samples)/4)*Number(profile.bounces)*(profile.advanced?1.5:1);
+    }
+    if(profile.mode==='1')return baseline.ray*pixelScale*(profile.advanced?1.5:1);
+    return baseline.local*pixelScale;
+  }
+  function chooseInitialProfile(baseline){
+    const frameBudget=33;
+    const pathProfiles=[
+      {mode:'2',resolution:'1920',samples:'32',bounces:'4',advanced:true},
+      {mode:'2',resolution:'1280',samples:'16',bounces:'3',advanced:true},
+      {mode:'2',resolution:'960',samples:'8',bounces:'2',advanced:true},
+      {mode:'2',resolution:'640',samples:'8',bounces:'2',advanced:true},
+      {mode:'2',resolution:'320',samples:'4',bounces:'1',advanced:false}
+    ];
+    for(const profile of pathProfiles){
+      if(estimateTime(profile,baseline)<=frameBudget)return profile;
+    }
+    const rayProfiles=['1920','1280','960','640','320'].map(resolution=>({
+      mode:'1',resolution:resolution,samples:'4',bounces:'1',advanced:true
+    }));
+    for(const profile of rayProfiles){
+      if(estimateTime(profile,baseline)<=frameBudget)return profile;
+    }
+    const localProfiles=['1920','1280','960','640','320'].map(resolution=>({
+      mode:'0',resolution:resolution,samples:'4',bounces:'1',advanced:false
+    }));
+    return localProfiles.find(profile=>estimateTime(profile,baseline)<=frameBudget)||localProfiles[localProfiles.length-1];
+  }
+  async function timedDraw(mode){
+    if(timer){
+      const q=gl.createQuery();
+      gl.beginQuery(timer.TIME_ELAPSED_EXT,q);
+      draw(mode);
+      gl.endQuery(timer.TIME_ELAPSED_EXT);
+      for(let i=0;i<300;i++){
+        await new Promise(requestAnimationFrame);
+        if(gl.getQueryParameter(q,gl.QUERY_RESULT_AVAILABLE)){
+          const disjoint=gl.getParameter(timer.GPU_DISJOINT_EXT);
+          const ns=gl.getQueryParameter(q,gl.QUERY_RESULT);
+          gl.deleteQuery(q);
+          if(disjoint)throw Error('GPU 타이머가 중단되었습니다. 다시 측정하세요.');
+          return ns/1e6;
+        }
+      }
+      gl.deleteQuery(q);
+      throw Error('GPU 타이머 응답이 없습니다. 다시 측정하세요.');
+    }
+    const start=performance.now();
+    draw(mode);
+    gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,onePixel);
+    return performance.now()-start;
+  }
+  async function initializeProfile(){
+    let savedProfile=null;
+    try{
+      const saved=localStorage.getItem(profileKey);
+      if(saved){
+        const parsed=JSON.parse(saved);
+        if(validProfile(parsed))savedProfile=parsed;
+        else status.textContent='저장된 설정 형식이 맞지 않아 새 기기 측정을 시작합니다.';
+      }
+    }catch(error){
+      status.textContent=`저장된 설정을 읽지 못했습니다: ${error.message}`;
+    }
+    if(savedProfile){
+      applyProfile(savedProfile);
+      profileLabel.textContent=`이 브라우저에 저장된 기기별 설정을 자동 적용했습니다: ${profileSummary(savedProfile)}.`;
+      status.textContent='저장된 설정을 불러왔습니다. 기기별 비교를 위해 같은 브라우저에서 측정하세요.';
+      initialized=true;
       return;
     }
-    const view = W.M4.lookAt(eye, [0, 0, -2.6], [0, 1, 0]);
-    const projection = W.M4.perspective(Math.PI / 3, width / height, 0.1, 100);
-    const vp = W.M4.multiply(projection, view);
-    gl.uniform3fv(L.uEye, eye);
-    gl.uniform3fv(L['uLightPositions[0]'], lightPositions[0]);
-    gl.uniform3fv(L['uLightPositions[1]'], lightPositions[1]);
-    gl.uniform3fv(L['uLightPositions[2]'], lightPositions[2]);
-    gl.uniform3fv(L['uLightColors[0]'], lightColors[0]);
-    gl.uniform3fv(L['uLightColors[1]'], lightColors[1]);
-    gl.uniform3fv(L['uLightColors[2]'], lightColors[2]);
-    gl.uniformMatrix4fv(L.uMVP, false, vp);
-    gl.bindVertexArray(floor.vao);
-    gl.uniformMatrix4fv(L.uModel, false, W.M4.identity());
-    gl.uniform3f(L.uColor, 0.3, 0.33, 0.38);
-    gl.drawElements(gl.TRIANGLES, floor.count, gl.UNSIGNED_SHORT, 0);
-    gl.bindVertexArray(sphere.vao);
-    for (const body of bodies) {
-      const model = W.M4.model(body.position, [body.radius, body.radius, body.radius]);
-      gl.uniformMatrix4fv(L.uModel, false, model);
-      gl.uniformMatrix4fv(L.uMVP, false, W.M4.multiply(vp, model));
-      gl.uniform3fv(L.uColor, body.color);
-      gl.drawElements(gl.TRIANGLES, sphere.count, gl.UNSIGNED_SHORT, 0);
-    }
-  }
-  function render(mode) {
-    setupCanvas();
-    gl.enable(gl.DEPTH_TEST);
-    gl.clearColor(0.025, 0.035, 0.06, 1);
-    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    if (mode === 'local') {
-      setUniforms(localProgram, L, mode);
-    } else {
-      setUniforms(rayProgram, R, mode);
-      gl.bindVertexArray(null);
-      W.fullscreen(gl, rayProgram);
-    }
-  }
-  function draw() {
-    if (!measuring && initialized) render(renderer.value);
-    requestAnimationFrame(draw);
-  }
-  async function measureOnce(mode) {
-    await new Promise(resolve => requestAnimationFrame(resolve));
-    let query = null;
-    if (timerAvailable) {
-      query = gl.createQuery();
-      gl.beginQuery(timerExtension.TIME_ELAPSED_EXT, query);
-    }
-    const start = performance.now();
-    render(mode);
-    if (query) gl.endQuery(timerExtension.TIME_ELAPSED_EXT);
-    gl.finish();
-    const wall = performance.now() - start;
-    let gpu = null;
-    if (query) {
-      let available = gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE);
-      for (let frame = 0; !available && frame < 60; frame++) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
-        available = gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE);
+
+    const baselineProfile={mode:'2',resolution:'320',samples:'4',bounces:'1',advanced:false};
+    applyProfile(baselineProfile);
+    profileLabel.textContent='320×180 기준 장면으로 이 기기의 시작 성능을 측정합니다…';
+    status.textContent='시작 성능 측정 중…';
+    const button=document.querySelector('#measure');
+    const controls=[...document.querySelectorAll('#ui input,#ui select')];
+    button.disabled=true;
+    controls.forEach(control=>{control.disabled=true;});
+    measuring=true;
+    try{
+      const baseline={};
+      for(const [mode,key] of [[0,'local'],[1,'ray'],[2,'path']]){
+        await timedDraw(mode);
+        const times=[];
+        for(let trial=0;trial<3;trial++)times.push(await timedDraw(mode));
+        baseline[key]=median(times);
       }
-      const disjoint = gl.getParameter(timerExtension.GPU_DISJOINT_EXT);
-      if (!disjoint && available) {
-        gpu = gl.getQueryParameter(query, gl.QUERY_RESULT) / 1e6;
-      }
-      gl.deleteQuery(query);
-    }
-    return { wall, gpu };
-  }
-  function median(values) {
-    const sorted = values.slice().sort((a, b) => a - b);
-    return sorted[Math.floor(sorted.length / 2)];
-  }
-  async function measureAll(repeats = 3, startup = false) {
-    if (measuring) return null;
-    measuring = true;
-    const saved = readSettings();
-    const savedWidth = width, savedHeight = height;
-    const result = {};
-    try {
-      [width, height] = startup ? [320, 180] : parseResolution(resolution.value);
-      if (startup) {
-        for (const mode of ['local', 'ray', 'path']) {
-          renderer.value = mode;
-          samples.value = '4'; bounces.value = '1'; advanced.value = '0';
-          width = 320; height = 180;
-          render(mode);
-          gl.finish();
-          await new Promise(resolve => requestAnimationFrame(resolve));
-        }
-      }
-      for (const mode of ['local', 'ray', 'path']) {
-        const samplesTaken = [];
-        for (let i = 0; i < repeats; i++) {
-          if (startup) {
-            renderer.value = 'path'; samples.value = '4'; bounces.value = '1'; advanced.value = '0';
-            width = 320; height = 180;
-          }
-          samplesTaken.push(await measureOnce(mode));
-          if (!startup) status.textContent = `측정 중… ${mode} ${i + 1}/${repeats}`;
-        }
-        result[mode] = {
-          wall: median(samplesTaken.map(item => item.wall)),
-          gpu: samplesTaken.every(item => item.gpu !== null) ? median(samplesTaken.map(item => item.gpu)) : null
-        };
-        if (!startup) {
-          byId(`${mode}-wall`).textContent = `${result[mode].wall.toFixed(1)}`;
-          byId(`${mode}-gpu`).textContent = result[mode].gpu === null ? '—' : result[mode].gpu.toFixed(1);
-        }
-      }
-      return result;
-    } finally {
-      applySettings(saved);
-      width = savedWidth;
-      height = savedHeight;
-      setupCanvas();
-      measuring = false;
+      const profile=chooseInitialProfile(baseline);
+      applyProfile(profile);
+      const saved=saveProfile(readSettings());
+      profileLabel.textContent=`시작 측정으로 선택한 설정: ${profileSummary(profile)} · 기준 Path ${baseline.path.toFixed(2)} ms · ${saved?'이 브라우저에 저장됨':'저장 실패'}.`;
+      status.textContent=`초기 측정 기준: ${timer?'GPU 시간':'브라우저 동기화 포함 시간'} · 목표 프레임 시간 33 ms.`;
+    }catch(error){
+      profileLabel.textContent='기기별 시작 측정에 실패했습니다. 아래 조절 항목에서 설정을 선택하세요.';
+      status.textContent=`초기 측정 실패: ${error.message}`;
+    }finally{
+      measuring=false;
+      controls.forEach(control=>{control.disabled=false;});
+      button.disabled=false;
+      initialized=true;
     }
   }
-  renderer.addEventListener('change', persistSettings);
-  resolution.addEventListener('change', () => { [width, height] = parseResolution(resolution.value); persistSettings(); });
-  for (const control of [samples, bounces, advanced]) {
-    control.addEventListener('input', () => {
-      byId('samples-value').textContent = samples.value;
-      byId('bounces-value').textContent = `${bounces.value}회`;
-      persistSettings();
+  async function measure(){
+    if(measuring)return;measuring=true;
+    const button=document.querySelector('#measure');button.disabled=true;
+    const controls=[...document.querySelectorAll('#ui input,#ui select')];
+    controls.forEach(control=>{control.disabled=true;});
+    result.textContent='같은 설정에서 방식별 1회 준비 + 5회 측정 중…';
+    try{
+      const rows=[];
+      for(let mode=0;mode<3;mode++){
+        await timedDraw(mode); // 셰이더 준비와 첫 렌더의 비용 제외
+        const times=[];
+        for(let trial=0;trial<5;trial++)times.push(await timedDraw(mode));
+        rows.push(median(times));
+      }
+      const base=rows[0];
+      result.innerHTML='<table><thead><tr><th>방식</th><th>중앙값</th><th>Local 대비</th></tr></thead><tbody>'+rows.map((v,i)=>`<tr><td>${names[i]}</td><td>${v.toFixed(2)} ms</td><td>${base>0?(v/base).toFixed(1)+'배':'—'}</td></tr>`).join('')+'</tbody></table>';
+      status.textContent=`${timer?'GPU 실행 시간':'브라우저 동기화 포함'} · ${cv.width}×${cv.height} · Path ${S.samples}표본/픽셀 · 최대 ${S.bounces}회 반사 · ${S.advanced?'고급 효과 켬':'고급 효과 끔'}. 다른 기기에서도 같은 조건을 측정하세요.`;
+    }catch(e){result.textContent=e.message;}
+    finally{
+      draw(Number(S.mode));
+      lastKey=[S.mode,S.resolution,S.samples,S.bounces,S.advanced].join('|');
+      controls.forEach(control=>{control.disabled=false;});
+      button.disabled=false;measuring=false;
+    }
+  }
+  document.querySelector('#measure').addEventListener('click',measure);
+  document.querySelector('#ui').addEventListener('change',()=>{
+    if(!initialized||measuring)return;
+    const profile=readSettings();
+    if(saveProfile(profile))profileLabel.textContent=`변경한 설정을 이 브라우저에 저장했습니다: ${profileSummary(profile)}. 새로고침하면 자동 적용됩니다.`;
+  });
+  function startRenderLoop(){
+    D.loop(()=>{
+    if(measuring||document.hidden)return;
+    const key=[S.mode,S.resolution,S.samples,S.bounces,S.advanced].join('|');
+    if(key===lastKey)return;
+    lastKey=key;draw(Number(S.mode));
+    status.textContent=Number(S.mode)===0?'삼각형 래스터화 + local 직접광: 다른 물체의 그림자가 없습니다.':Number(S.mode)===1?'Ray tracing: 그림자 광선과 선택한 경우 거울 반사·유리 굴절을 계산합니다.':'Path tracing: 여러 경로의 확산 반사와 선택한 경우 거울·유리 경로를 계산합니다.';
+    result.textContent='설정이 바뀌었습니다. 「세 방식 측정」을 눌러 같은 조건의 값을 다시 구하세요.';
     });
-    control.addEventListener('change', persistSettings);
   }
-  byId('measure').addEventListener('click', async () => {
-    byId('measure').disabled = true;
-    try {
-      const result = await measureAll(3);
-      if (result) {
-        const gpuAvailable = Object.values(result).every(item => item.gpu !== null);
-        status.textContent = `측정 완료 · ${width}×${height} / ${samples.value}표본 / ${bounces.value}회 · ${gpuAvailable ? 'GPU 시간과 동기화 시간 표시' : 'GPU 시간 미지원, 동기화 시간 표시'}`;
-      }
-    } catch (error) {
-      status.textContent = `측정 실패: ${error.message}`;
-    } finally {
-      byId('measure').disabled = false;
-    }
+  initializeProfile().then(startRenderLoop).catch(error=>{
+    profileLabel.textContent='기기별 설정 초기화에 실패했습니다.';
+    status.textContent=`초기화 실패: ${error.message}`;
+    startRenderLoop();
   });
-  byId('save-profile').addEventListener('click', () => {
-    persistSettings();
-    profileLabel.textContent = `이 기기에 현재 설정을 저장했습니다 (${deviceKey().split(':').slice(1).join(' · ')}). 다음 접속부터 자동 적용됩니다.`;
-  });
-  async function initialize() {
-    setupCanvas();
-    render('local');
-    status.textContent = `WebGL2 · ${gl.getParameter(gl.RENDERER)} · GPU 타이머 ${timerAvailable ? '지원' : '미지원'}`;
-    try {
-      const saved = localStorage.getItem(deviceKey());
-      if (saved) {
-        const profile = JSON.parse(saved);
-        if (profile && ['local', 'ray', 'path'].includes(profile.renderer)) {
-          applySettings(profile);
-          profileLabel.textContent = `저장된 기기 프로필을 자동 적용했습니다 (${deviceKey().split(':').slice(1).join(' · ')}).`;
-          initialized = true;
-          return;
-        }
-      }
-    } catch (error) {
-      profileLabel.textContent = `저장 프로필을 읽지 못했습니다: ${error.message}`;
-    }
-    profileLabel.textContent = '이 기기의 짧은 path tracing 시작 측정으로 초기 화질을 고릅니다…';
-    const result = await measureAll(1, true);
-    const profile = chooseInitialProfile(result.path.wall);
-    applySettings(profile);
-    persistSettings();
-    profileLabel.textContent = `시작 측정 ${result.path.wall.toFixed(1)} ms → ${profile.resolution} · ${profile.samples}표본 · ${profile.bounces}회 · ${profile.renderer}. 설정을 바꾸면 이 기기에 저장됩니다.`;
-    initialized = true;
-  }
-  initialize().catch(error => {
-    status.textContent = `초기 프로필 측정 실패: ${error.message}`;
-    initialized = true;
-  });
-  requestAnimationFrame(draw);
 })();
