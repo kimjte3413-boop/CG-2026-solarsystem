@@ -21,14 +21,14 @@
 
 ![실습 1 PBR 재질 캡처](images/task1-pbr.png)
 
-같은 재질·시점을 유지하고 각 맵을 끄고 켜며 비교합니다. 과제에서 요구한 단계 1·3·4와 필터 비교 캡처는 직접 실행한 뒤 다음 경로에 추가해야 합니다.
+같은 재질·시점에서 각 맵을 끄고 켠 화면과 세 필터 결과를 실제 브라우저에서 캡처했습니다.
 
-| 비교 | 조작 | 보고서 이미지 |
+| 비교 | 조작 및 관찰 | 보고서 이미지 |
 |---|---|---|
-| 색상 텍스처 | base color 맵 끔/켬 | `images/task1-color-compare.png` |
-| ARM 재질값 | ARM 재질 맵 끔/켬 | `images/task1-arm-compare.png` |
-| 노멀맵 | normal 맵 끔/켬 | `images/task1-normal-compare.png` |
-| 필터링 | NEAREST·LINEAR·TRILINEAR | `images/task1-filtering.png` |
+| 색상 텍스처 | base color ON에서 녹슨 금속의 갈색이 보이고, OFF에서는 재질 기본색으로 바뀐다. | ![base color 맵 켬/끔 비교](images/task1-color-compare.png) |
+| ARM 재질값 | ARM ON/OFF에 따라 픽셀별 금속성·거칠기 반응이 달라진다. | ![ARM 맵 켬/끔 비교](images/task1-arm-compare.png) |
+| 노멀맵 | normal ON에서 표면 요철에 따른 조명 명암이 나타난다. | ![노멀맵 켬/끔 비교](images/task1-normal-compare.png) |
+| 필터링 | NEAREST·LINEAR·TRILINEAR 세 모드를 같은 시점에서 비교했다. | ![텍스처 필터 비교](images/task1-filtering.png) |
 
 ## 실습 2 — 위도·세부값 조건 표면 마스크
 
