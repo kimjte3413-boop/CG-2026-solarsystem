@@ -5,6 +5,8 @@
 - [실습 1 — 텍스처 기반 PBR 재질](https://kimjte3413-boop.github.io/CG-2026-solarsystem/week6/task1.html)
 - [실습 2 — 조건부 행성 표면 마스크](https://kimjte3413-boop.github.io/CG-2026-solarsystem/week6/task2.html)
 
+배포 확인 (2026-12-18): 두 실행 주소는 HTTP 200으로 응답했다. 마지막 Pages 빌드는 `main`의 `d39e864`로 2026-12-14에 성공했으며 현재 로컬 보고서·캡처 변경은 포함되지 않았다. 대표 캡처 `images/task1-color-compare.png`는 Pages에서 HTTP 404를 반환했다. 로컬 보고서의 캡처 링크는 저장소 작업본 기준이며, 현재 Pages에서 열리는지와는 별개다.
+
 ## 실습 1 — 텍스처 기반 PBR
 
 ### 의도와 구현
