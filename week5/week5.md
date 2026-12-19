@@ -5,7 +5,7 @@
 - [실습 1 — Phong 조명 단계](task1.html)
 - [실습 2 — 극광 아래의 착륙선](task2.html)
 - GitHub Pages 주소: [실습 1](https://kimjte3413-boop.github.io/CG-2026-solarsystem/week5/task1.html) · [실습 2](https://kimjte3413-boop.github.io/CG-2026-solarsystem/week5/task2.html)
-- 배포 확인 (2026-12-18): 두 페이지 주소는 HTTP 200으로 응답했다. 마지막 Pages 빌드는 `main`의 `d39e864`로 2026-12-14에 성공했으며 현재 로컬 보고서·캡처 변경은 포함되지 않았다. 대표 캡처 `images/gamma-off.png`는 Pages에서 HTTP 404를 반환했다. 라이브 URL의 응답은 최신 비교 캡처가 배포되었다는 뜻이 아니다.
+- 배포 확인 (2026-12-19): PR #8 병합 후 Pages 빌드 `88f818b`가 완료됐다. 두 실습 페이지와 대표 캡처 `images/gamma-off.png`가 HTTP 200으로 응답했다. 비교 결과와 이중 캡처는 보고서에 포함되어 공개됐다.
 
 강의 페이지는 작성 중인 참고 자료로 공지되어 있습니다. 현재 안내된 요구사항에 맞춰 작업했으며, 수업 전 변경되면 최신 내용을 다시 대조합니다.
 

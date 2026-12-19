@@ -5,7 +5,7 @@
 - 기본 버전: [baseline/index.html](baseline/index.html)
 - 개선 버전: [improved/index.html](improved/index.html)
 - GitHub Pages 주소: [기본 버전](https://kimjte3413-boop.github.io/CG-2026-solarsystem/week4/baseline/) · [개선 버전](https://kimjte3413-boop.github.io/CG-2026-solarsystem/week4/improved/)
-- 배포 확인 (2026-12-18): 두 페이지 주소는 HTTP 200으로 응답했다. 마지막 Pages 빌드는 `main`의 `d39e864`로 2026-12-14에 성공했으며 현재 로컬 보고서·캡처 변경은 포함되지 않았다. 대표 캡처 `images/baseline-overview.png`는 Pages에서 HTTP 404를 반환했다. 주소 응답 확인은 최신 작업본 배포나 사용자 테스트를 뜻하지 않는다.
+- 배포 확인 (2026-12-19): PR #8 병합 후 Pages 빌드 `88f818b`가 완료됐다. 기본·개선 페이지와 대표 캡처 `images/baseline-overview.png`가 HTTP 200으로 응답했다. 이 확인은 배포 가능성만 검증하며 사용성 테스트를 대신하지 않는다.
 - 로컬 실행: 저장소 루트에서 `python -m http.server 8000`을 실행한 뒤 `/week4/baseline/` 또는 `/week4/improved/`를 엽니다.
 - 기본 버전 조작: 드래그로 회전, Shift+드래그 또는 오른쪽 드래그로 평행 이동, 휠로 거리 조절, 방향키로 회전, `+`/`−`로 거리 조절, Home으로 전체 보기.
 - 개선 버전 조작: 오른쪽 목록에서 P1–P6 또는 O1/O2를 선택하면 상세 시점으로 이동합니다. `위치도 숨기기/보기` 버튼으로 전체 시설 위치도와 선택 지점 마커를 토글할 수 있습니다. `자유 회전으로 둘러보기`를 선택하면 트랙볼로 조작하고, `전체 보기` 또는 Home으로 원래 시점에 돌아갑니다. P2/P5에서는 가림 구조물을 숨기거나 복원할 수 있습니다.

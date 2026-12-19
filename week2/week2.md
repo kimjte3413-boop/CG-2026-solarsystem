@@ -51,16 +51,16 @@ Task 1·2의 달과 ISS 공전은 이전 보고서에서 입력했던 `Rz(100*t)
         { "type": "Rz", "args": ["100*t"] },
         { "type": "T", "args": ["1.063", "0", "0"] },
         { "type": "Su", "args": ["100/6371"] },
-        { "type": "Ry", "args": ["90"] }
+        { "type": "Ry", "args": ["180"] }
       ]
     }
   ]
 }
 ```
 
-지구 반지름은 1, 달 중심까지 거리는 60.3, ISS 궤도 반지름은 1.063으로 두었다. 천체 간 거리 비율은 유지했지만 실제 ISS 길이(약 109 m)는 이 축척에서 보이지 않는다. 기존 모형 스케일 `100/6371`은 **반지름 100 km**를 지구 반지름 단위로 환산한 값(약 0.0157)이다. Task 2에서는 장면 전체 배율 0.0165도 적용되므로 화면 좌표계의 구 반지름은 약 1.65 km에 해당한다. 이는 관찰용 확대 모형이며 실제 ISS 크기 비율이 아니다. 실제 길이 109 m를 구의 지름에 대응시키면 구 반지름 비율은 `54.5/6,371,000 ≈ 0.00000855`이다. `Ry(90)`은 기존 변환 설정의 태양 전지판 방향을 유지하고, `Rx(-51.63)`은 궤도면을 기울인다. 달에는 공전과 같은 각도의 자전을 적용해 지구를 향하는 면을 유지한다. ISS를 구별하려면 지구 가까이 확대해 관찰한다.
+지구 반지름은 1, 달 중심까지 거리는 60.3, ISS 궤도 반지름은 1.063으로 두었다. 천체 간 거리 비율은 유지했지만 실제 ISS 길이(약 109 m)는 이 축척에서 보이지 않는다. 기존 모형 스케일 `100/6371`은 **반지름 100 km**를 지구 반지름 단위로 환산한 값(약 0.0157)이다. Task 2에서는 장면 전체 배율 0.0165도 적용되므로 화면 좌표계의 구 반지름은 약 1.65 km에 해당한다. 이는 관찰용 확대 모형이며 실제 ISS 크기 비율이 아니다. 실제 길이 109 m를 구의 지름에 대응시키면 구 반지름 비율은 `54.5/6,371,000 ≈ 0.00000855`이다. **변환 행렬로 로컬 +X 방향을 계산해 보니 기존 `Ry(90)`은 궤도 안쪽을 향하지 않았다.** 이를 `Ry(180)`으로 바꾸어 local +X가 궤도면을 기울인 뒤 지구 중심 방향을 향하도록 했다. `Rx(-51.63)`은 궤도면을 기울이고, 달에는 공전과 같은 각도의 자전을 적용해 지구를 향하는 면을 유지한다.
 
-- [Task 1 변환 설정 열기](https://cg.catholic.ac.kr/~mgchoi/CG/demos/d02-transform-lab.html?d=eyJyYW5nZSI6eyJ4IjoiNzAiLCJ5IjoiNzAiLCJ6IjoiNzAifSwib2JqZWN0cyI6W3siaWQiOiJlYXJ0aCIsIm5hbWUiOiLsp4DqtawiLCJjb2xvciI6WzAuMzUsMC42LDAuOTVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIxIl19XX0seyJpZCI6Im1vb24iLCJuYW1lIjoi64usIiwiY29sb3IiOlswLjc4LDAuNzgsMC44Ml0sInN0ZXBzIjpbeyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjEwMCp0Il19LHsidHlwZSI6IlQiLCJhcmdzIjpbIjYwLjMiLCIwIiwiMCJdfSx7InR5cGUiOiJSeiIsImFyZ3MiOlsiMTgwIl19LHsidHlwZSI6IlN1IiwiYXJncyI6WyIwLjI3MyJdfV19LHsiaWQiOiJzYXQiLCJuYW1lIjoi7J246rO17JyE7ISxIiwiY29sb3IiOlswLjk1LDAuNzIsMC4zNV0sInN0ZXBzIjpbeyJ0eXBlIjoiUngiLCJhcmdzIjpbIi01MS42MyJdfSx7InR5cGUiOiJSeiIsImFyZ3MiOlsiMTAwKnQiXX0seyJ0eXBlIjoiVCIsImFyZ3MiOlsiMS4wNjMiLCIwIiwiMCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMTAwLzYzNzEiXX0seyJ0eXBlIjoiUnkiLCJhcmdzIjpbIjkwIl19XX1dfQ%3D%3D)
+- [Task 1 변환 설정 열기](https://cg.catholic.ac.kr/~mgchoi/CG/demos/d02-transform-lab.html?d=eyJyYW5nZSI6eyJ4IjoiNzAiLCJ5IjoiNzAiLCJ6IjoiNzAifSwib2JqZWN0cyI6W3siaWQiOiJlYXJ0aCIsIm5hbWUiOiLsp4DqtawiLCJjb2xvciI6WzAuMzUsMC42LDAuOTVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIxIl19XX0seyJpZCI6Im1vb24iLCJuYW1lIjoi64usIiwiY29sb3IiOlswLjc4LDAuNzgsMC44Ml0sInN0ZXBzIjpbeyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjEwMCp0Il19LHsidHlwZSI6IlQiLCJhcmdzIjpbIjYwLjMiLCIwIiwiMCJdfSx7InR5cGUiOiJSeiIsImFyZ3MiOlsiMTgwIl19LHsidHlwZSI6IlN1IiwiYXJncyI6WyIwLjI3MyJdfV19LHsiaWQiOiJzYXQiLCJuYW1lIjoi7J246rO17JyE7ISxIiwiY29sb3IiOlswLjk1LDAuNzIsMC4zNV0sInN0ZXBzIjpbeyJ0eXBlIjoiUngiLCJhcmdzIjpbIi01MS42MyJdfSx7InR5cGUiOiJSeiIsImFyZ3MiOlsiMTAwKnQiXX0seyJ0eXBlIjoiVCIsImFyZ3MiOlsiMS4wNjMiLCIwIiwiMCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMTAwLzYzNzEiXX0seyJ0eXBlIjoiUnkiLCJhcmdzIjpbIjE4MCJdfV19XX0%3D)
 
 **순서 바꾸기 질문**
 
@@ -72,7 +72,7 @@ Task 1·2의 달과 ISS 공전은 이전 보고서에서 입력했던 `Rz(100*t)
 
 - **단위와 이유:** 지구 반지름을 1로 했다. 천체 간 거리 비율을 유지하면서 수치 규모를 다루기 쉽고, 지구·달·ISS 위치를 한 기준에서 비교할 수 있다.
 - **숫자가 크거나 작아서 생긴 문제:** 원점에서 달까지 60.3인 반면 ISS의 실제 길이는 지구 반지름의 약 `0.0000171`이다. 실제 길이를 구 지름으로 나타낼 때 반지름 비율은 약 `0.00000855`다. Task 1·2의 100 km 모형은 이 실제 비율보다 훨씬 크며, 실제 ISS 크기 표현은 아니다.
-- **지구를 향하게 한 단계:** 달은 공전 회전과 반대 방향 `Rz(180)`을 함께 적용해 같은 면이 지구를 향하도록 한다. ISS의 `Ry(90)`은 기존 행렬의 태양 전지판 방향을 유지한다.
+- **지구를 향하게 한 단계:** 달은 공전 회전과 반대 방향 `Rz(180)`을 함께 적용해 같은 면이 지구를 향하도록 한다. ISS의 `Ry(180)`은 로컬 +X를 지구 방향으로 정렬한 뒤 궤도 회전·기울기를 적용한다.
 
 ![Task 1 실제 축척 장면](images/task1.png)
 
@@ -111,18 +111,18 @@ Task 1·2의 달과 ISS 공전은 이전 보고서에서 입력했던 `Rz(100*t)
         { "type": "Rz", "args": ["100*t"] },
         { "type": "T", "args": ["1.063", "0", "0"] },
         { "type": "Su", "args": ["100/6371"] },
-        { "type": "Ry", "args": ["90"] }
+        { "type": "Ry", "args": ["180"] }
       ]
     }
   ]
 }
 ```
 
-- [Task 2 변환 설정 열기](https://cg.catholic.ac.kr/~mgchoi/CG/demos/d02-transform-lab.html?d=eyJyYW5nZSI6eyJ4IjoiMSIsInkiOiIxIiwieiI6IjEifSwib2JqZWN0cyI6W3siaWQiOiJlYXJ0aCIsIm5hbWUiOiLsp4DqtawiLCJjb2xvciI6WzAuMzUsMC42LDAuOTVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiU3UiLCJhcmdzIjpbIjEiXX1dfSx7ImlkIjoibW9vbiIsIm5hbWUiOiLri6wiLCJjb2xvciI6WzAuNzgsMC43OCwwLjgyXSwic3RlcHMiOlt7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC4wMTY1Il19LHsidHlwZSI6IlJ6IiwiYXJncyI6WyIxMDAqdCJdfSx7InR5cGUiOiJUIiwiYXJncyI6WyI2MC4zIiwiMCIsIjAiXX0seyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjE4MCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC4yNzMiXX1dfSx7ImlkIjoic2F0IiwibmFtZSI6IuyduOqzteychOyEsSIsImNvbG9yIjpbMC45NSwwLjcyLDAuMzVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiUngiLCJhcmdzIjpbIi01MS42MyJdfSx7InR5cGUiOiJSeiIsImFyZ3MiOlsiMTAwKnQiXX0seyJ0eXBlIjoiVCIsImFyZ3MiOlsiMS4wNjMiLCIwIiwiMCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMTAwLzYzNzEiXX0seyJ0eXBlIjoiUnkiLCJhcmdzIjpbIjkwIl19XX1dfQ%3D%3D)
+- [Task 2 변환 설정 열기](https://cg.catholic.ac.kr/~mgchoi/CG/demos/d02-transform-lab.html?d=eyJyYW5nZSI6eyJ4IjoiMSIsInkiOiIxIiwieiI6IjEifSwib2JqZWN0cyI6W3siaWQiOiJlYXJ0aCIsIm5hbWUiOiLsp4DqtawiLCJjb2xvciI6WzAuMzUsMC42LDAuOTVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiU3UiLCJhcmdzIjpbIjEiXX1dfSx7ImlkIjoibW9vbiIsIm5hbWUiOiLri6wiLCJjb2xvciI6WzAuNzgsMC43OCwwLjgyXSwic3RlcHMiOlt7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC4wMTY1Il19LHsidHlwZSI6IlJ6IiwiYXJncyI6WyIxMDAqdCJdfSx7InR5cGUiOiJUIiwiYXJncyI6WyI2MC4zIiwiMCIsIjAiXX0seyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjE4MCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC4yNzMiXX1dfSx7ImlkIjoic2F0IiwibmFtZSI6IuyduOqzteychOyEsSIsImNvbG9yIjpbMC45NSwwLjcyLDAuMzVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiUngiLCJhcmdzIjpbIi01MS42MyJdfSx7InR5cGUiOiJSeiIsImFyZ3MiOlsiMTAwKnQiXX0seyJ0eXBlIjoiVCIsImFyZ3MiOlsiMS4wNjMiLCIwIiwiMCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMTAwLzYzNzEiXX0seyJ0eXBlIjoiUnkiLCJhcmdzIjpbIjE4MCJdfV19XX0%3D)
 
 - **배율을 맨 앞에 둔 이유:** `S · R · T · …`는 오른쪽부터 계산하므로 마지막에 장면 전체를 축소한다. 맨 뒤에 두면 위치는 줄지 않고 물체 크기만 작아져 달이 계속 화면 밖에 남는다.
 - **공통 배율을 쓴 이유:** 물체마다 다른 전역 배율을 쓰면 거리와 크기의 상대 비율이 달라진다. 같은 배율로 장면 전체를 줄여야 실제 비율이 유지된다.
-- **화면에서 보이는 모습:** 달의 궤도 크기는 공통 배율로 NDC 범위에 맞춘다. ISS는 이전 보고서의 모형 스케일을 사용하며 실제 크기보다 크게 표현한 모형이므로 확대해 확인한다.
+- **화면에서 보이는 모습:** 달의 궤도 크기는 공통 배율로 NDC 범위에 맞춘다. ISS는 이전 보고서의 모형 스케일을 사용하며 실제 크기보다 크게 표현한 모형이므로 확대해 확인한다. 로컬 +X 방향은 궤도면 안쪽, 즉 지구 중심을 향한다.
 
 ![Task 2 NDC 범위 장면](images/task2.png)
 
@@ -183,7 +183,7 @@ Task 1·2의 달과 ISS 공전은 이전 보고서에서 입력했던 `Rz(100*t)
 
 이 파일들은 주차 실습 도구가 내보내는 단독 WebGL 템플릿을 바탕으로 변환 설정과 카메라 범위를 맞춘 실행 페이지다. Task 3은 Task 2의 실행 템플릿에 크기 과장 안내를 추가했다. 배포 후 위 GitHub Pages 주소에서 세 파일이 실제로 열리는지 확인한다.
 
-**GitHub Pages 점검 (2026-12-18):** Task 1·2·3 주소는 모두 HTTP 200으로 열렸다. 마지막 Pages 빌드는 `main`의 `d39e864`로 2026-12-14에 성공했으며, 현재 로컬 보고서·캡처 변경은 포함되지 않았다. 배포된 Task 1 소스에는 이전 카메라 설정(`yaw: 0.7`, `dist: 180`)이 남아 있고, 새 캡처 `images/task1.png`도 Pages에서 HTTP 404를 반환했다. 따라서 URL 응답만 확인된 것이며 최신 카메라·보고서·캡처의 배포 완료로 보지 않는다. Task 2·3의 동작도 이번 점검에서는 조작 검수하지 않았다.
+**GitHub Pages 점검 (2026-12-19):** PR #8이 `main`에 병합된 뒤 Pages 빌드 `88f818b`가 완료됐다. Task 1·2·3 실행 주소와 `images/task1.png`가 HTTP 200으로 응답하는 것을 확인했다. 이는 페이지 및 캡처의 공개 여부 점검이며 +X 방향을 눈으로 확인한 결과는 아니다. 아래에서 수정한 ISS 방향 설정은 이번 변경분에 포함한다.
 
 아래 작업은 브라우저에서 직접 실행·검수한 뒤 완료한다.
 
