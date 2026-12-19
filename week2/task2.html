@@ -83,7 +83,7 @@ function satelliteMatrix(t) {
   M = M4.rotateZ(M, M, deg(100 * t));             // 이전 보고서와 같은 관찰용 공전 속도
   M = M4.translate(M, M, [1.063, 0, 0]);          // 궤도 반지름 (지구 반지름 단위)
   M = M4.scale(M, M, [100/6371, 100/6371, 100/6371]); // 이전 보고서의 100 km 모형 스케일
-  M = M4.rotateY(M, M, deg(90));                  // 패널 방향
+  M = M4.rotateY(M, M, deg(180));                 // 로컬 +X 방향을 지구 쪽으로
   return M;
 }
 
