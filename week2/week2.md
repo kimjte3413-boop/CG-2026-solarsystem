@@ -128,7 +128,7 @@ Task 1·2의 달과 ISS 공전은 이전 보고서에서 입력했던 `Rz(100*t)
 
 ## Task 3 — 보는 사람을 위한 표현
 
-실제 축척은 과학적 비교에는 적합하지만, 한 화면에서 지구와 ISS의 형태를 알아보기에는 부적합하다. 그래서 공통 장면 배율은 Task 2와 같게 유지하고, 달 크기를 과장하는 한편 ISS는 보이도록 **크기와 궤도 반지름 모두 과장**했다. 달 반지름은 지구 반지름 단위의 0.273에서 0.82로 키웠다(3배). ISS 궤도 반지름은 실제 1.063 대신 3을, 표시 크기는 실제 길이 109 m에 대응하는 구 반지름 비율 `54.5/6,371,000 ≈ 0.00000855` 대신 `0.75`를 사용했다. 페이지 왼쪽 위에 이 과장을 표시한다.
+실제 축척은 과학적 비교에는 적합하지만, 한 화면에서 지구와 ISS의 형태를 알아보기에는 부적합하다. 그래서 공통 장면 배율은 Task 2와 같게 유지하고, 달 크기를 과장하는 한편 ISS는 보이도록 **크기와 궤도 반지름 모두 과장**했다. 달 반지름은 지구 반지름 단위의 0.273에서 0.82로 키웠다(3배). ISS 궤도 반지름은 실제 1.063 대신 3을 사용한다. 이전 ISS 스케일 0.75에서는 태양 전지판의 양쪽 끝간 스팬이 `5.2 × 0.75 = 3.9` 지구 반지름, 즉 지구 지름의 약 1.95배로 보여 과도하게 컸다. 이를 **0.30**으로 줄여 전체 스팬을 1.56 지구 반지름(지구 지름의 78%)으로 했다. 이는 실제 ISS 크기인 구 반지름 비율 `54.5/6,371,000 ≈ 0.00000855`보다 여전히 큰 교육용 표시다. 두 전지판의 끝간 축은 로컬 +X축 방향이므로 `Rz(90)`을 적용해 공전 접선 방향을 향하게 하고, 위성 본체 축은 궤도 안쪽을 향하게 했다. 페이지 왼쪽 위에 크기·궤도 과장을 표시한다.
 
 **설정 JSON**
 
@@ -160,20 +160,20 @@ Task 1·2의 달과 ISS 공전은 이전 보고서에서 입력했던 `Rz(100*t)
         { "type": "Rx", "args": ["51.6"] },
         { "type": "Rz", "args": ["360/1.5*t"] },
         { "type": "T", "args": ["3", "0", "0"] },
-        { "type": "Rz", "args": ["180"] },
-        { "type": "Su", "args": ["0.75"] }
+        { "type": "Rz", "args": ["90"] },
+        { "type": "Su", "args": ["0.30"] }
       ]
     }
   ]
 }
 ```
 
-- [Task 3 변환 설정 열기](https://cg.catholic.ac.kr/~mgchoi/CG/demos/d02-transform-lab.html?d=eyJyYW5nZSI6eyJ4IjoiMSIsInkiOiIxIiwieiI6IjEifSwib2JqZWN0cyI6W3siaWQiOiJlYXJ0aCIsIm5hbWUiOiLsp4DqtawiLCJjb2xvciI6WzAuMzUsMC42LDAuOTVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiU3UiLCJhcmdzIjpbIjEiXX1dfSx7ImlkIjoibW9vbiIsIm5hbWUiOiLri6wiLCJjb2xvciI6WzAuNzgsMC43OCwwLjgyXSwic3RlcHMiOlt7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC4wMTY1Il19LHsidHlwZSI6IlJ6IiwiYXJncyI6WyIzNjAvKDI3LjMqMjQpKnQiXX0seyJ0eXBlIjoiVCIsImFyZ3MiOlsiNjAuMyIsIjAiLCIwIl19LHsidHlwZSI6IlJ6IiwiYXJncyI6WyIxODAiXX0seyJ0eXBlIjoiU3UiLCJhcmdzIjpbIjAuODIiXX1dfSx7ImlkIjoic2F0IiwibmFtZSI6IuyduOqzteychOyEsSIsImNvbG9yIjpbMC45NSwwLjcyLDAuMzVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiUngiLCJhcmdzIjpbIjUxLjYiXX0seyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjM2MC8xLjUqdCJdfSx7InR5cGUiOiJUIiwiYXJncyI6WyIzIiwiMCIsIjAiXX0seyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjE4MCJdfSx7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC43NSJdfV19XX0%3D)
+- [Task 3 변환 설정 열기](https://cg.catholic.ac.kr/~mgchoi/CG/demos/d02-transform-lab.html?d=eyJyYW5nZSI6eyJ4IjoiMSIsInkiOiIxIiwieiI6IjEifSwib2JqZWN0cyI6W3siaWQiOiJlYXJ0aCIsIm5hbWUiOiLsp4DqtawiLCJjb2xvciI6WzAuMzUsMC42LDAuOTVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiU3UiLCJhcmdzIjpbIjEiXX1dfSx7ImlkIjoibW9vbiIsIm5hbWUiOiLri6wiLCJjb2xvciI6WzAuNzgsMC43OCwwLjgyXSwic3RlcHMiOlt7InR5cGUiOiJTdSIsImFyZ3MiOlsiMC4wMTY1Il19LHsidHlwZSI6IlJ6IiwiYXJncyI6WyIzNjAvKDI3LjMqMjQpKnQiXX0seyJ0eXBlIjoiVCIsImFyZ3MiOlsiNjAuMyIsIjAiLCIwIl19LHsidHlwZSI6IlJ6IiwiYXJncyI6WyIxODAiXX0seyJ0eXBlIjoiU3UiLCJhcmdzIjpbIjAuODIiXX1dfSx7ImlkIjoic2F0IiwibmFtZSI6IuyduOqzteychOyEsSIsImNvbG9yIjpbMC45NSwwLjcyLDAuMzVdLCJzdGVwcyI6W3sidHlwZSI6IlN1IiwiYXJncyI6WyIwLjAxNjUiXX0seyJ0eXBlIjoiUngiLCJhcmdzIjpbIjUxLjYiXX0seyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjM2MC8xLjUqdCJdfSx7InR5cGUiOiJUIiwiYXJncyI6WyIzIiwiMCIsIjAiXX0seyJ0eXBlIjoiUnoiLCJhcmdzIjpbIjkwIl19LHsidHlwZSI6IlN1IiwiYXJncyI6WyIwLjMwIl19XX1dfQ%3D%3D)
 
 - **장점:** 달과 ISS의 형태 및 공전 움직임을 한 화면에서 알아보기 쉽다.
 - **잃는 것:** 달과 ISS의 크기, ISS의 궤도 반지름이 실제 비율과 다르다. 천체 크기나 ISS의 지구 표면 위 고도를 비교하는 용도로는 쓸 수 없다.
 
-![Task 3 과장 축척 장면](images/task3.png)
+![Task 3 ISS 상세 보기 — 축소된 태양 전지판이 궤도 접선 방향을 향함](images/task3.png)
 
 ## 실행 파일과 최종 점검
 
