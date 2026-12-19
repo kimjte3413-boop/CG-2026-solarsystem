@@ -26,7 +26,7 @@
 <div id="msg" hidden></div>
 <aside id="task3-note">
   <strong>Task 3 · 크기는 설명을 위한 과장입니다</strong>
-  달의 궤도는 실제 축척입니다. ISS는 보이도록 궤도와 크기를 과장했습니다.
+  달의 궤도는 실제 축척입니다. ISS는 보이도록 궤도를 과장했으며, 태양 전지판은 궤도 접선 방향입니다.
 </aside>
 
 <script>
@@ -90,8 +90,8 @@ function satelliteMatrix(t) {
   M = M4.rotateX(M, M, deg(51.6));               // ISS 궤도 경사
   M = M4.rotateZ(M, M, deg((360 / 1.5) * t));     // ISS 공전 주기 약 90분
   M = M4.translate(M, M, [3, 0, 0]);              // 시각화를 위해 ISS 궤도를 과장
-  M = M4.rotateZ(M, M, deg(180));                 // 로컬 +X를 지구 쪽으로
-  M = M4.scale(M, M, [0.75, 0.75, 0.75]);         // ISS 모형을 한눈에 보이도록 과장
+  M = M4.rotateZ(M, M, deg(90));                  // 태양 전지판의 로컬 +X를 공전 접선 방향으로
+  M = M4.scale(M, M, [0.30, 0.30, 0.30]);         // 전지판 전체 스팬을 줄여 지구보다 과도하게 커 보이지 않게
   return M;
 }
 
