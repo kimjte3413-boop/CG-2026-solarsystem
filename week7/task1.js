@@ -1,185 +1,205 @@
-/* Pixel ray tracing for a solar/lunar eclipse demonstration. */
+/* 7주차 기본 ray tracing 실습 1: TODO 1~3 완성 */
 (() => {
   'use strict';
-  const W = Week7, canvas = document.querySelector('#canvas');
-  const gl = W.context(canvas), status = document.querySelector('#status');
-  if (!gl) {
-    status.textContent = 'WebGL2를 사용할 수 없습니다.';
-    return;
-  }
-  const vertexSource = `#version 300 es
-  void main() {
-    vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
-    gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
-  }`;
-  const fragmentSource = `#version 300 es
+  const cv = document.querySelector('#cv'), gl = D.context(cv);
+  if (!gl) return;
+  const VS = `#version 300 es
+  layout(location=0) in vec2 aPos;
+  void main(){gl_Position=vec4(aPos,0.0,1.0);}`;
+  const FS = `#version 300 es
   precision highp float;
-  uniform vec2 uResolution;
+  uniform vec2 uRes;
   uniform vec3 uEye;
-  uniform float uYaw, uPitch, uOrbit;
-  uniform int uShadows;
+  uniform int uShadow;
+  uniform vec4 uBodies[3];
+  uniform vec3 uColors[3];
   out vec4 outColor;
-  const float EPS = 0.003;
-  const vec3 STAR = vec3(-3.0, 1.8, 2.2);
-  const vec3 PLANET = vec3(0.0, 0.0, 0.0);
-  const float PLANET_R = 1.0;
-  float sphereHit(vec3 ro, vec3 rd, vec3 center, float radius) {
-    vec3 oc = ro - center;
-    float halfB = dot(oc, rd);
-    float disc = halfB * halfB - dot(oc, oc) + radius * radius;
-    if (disc < 0.0) return -1.0;
-    float root = sqrt(disc);
-    float t = -halfB - root;
-    if (t > EPS) return t;
-    t = -halfB + root;
-    return t > EPS ? t : -1.0;
+
+  vec3 cameraRay(vec2 pixel,vec3 eye){
+    vec2 uv=(2.0*pixel-uRes)/uRes.y;
+    vec3 target=vec3(0.0,0.0,-1.8);
+    vec3 forward=normalize(target-eye);
+    vec3 right=normalize(cross(forward,vec3(0.0,1.0,0.0)));
+    vec3 up=cross(right,forward);
+    return normalize(1.7*forward+uv.x*right+uv.y*up);
   }
-  vec3 moonPosition() {
-    vec3 axis = normalize(STAR - PLANET);
-    vec3 tangent = normalize(cross(axis, vec3(0.0, 1.0, 0.0)));
-    return PLANET + 1.35 * (axis * cos(uOrbit) + tangent * sin(uOrbit));
+
+  float hitSphere(vec3 ro,vec3 rd,vec3 center,float radius){
+    vec3 oc=ro-center;
+    float a=dot(rd,rd);
+    float halfB=dot(oc,rd);
+    float c=dot(oc,oc)-radius*radius;
+    float disc=halfB*halfB-a*c;
+    if(disc<0.0)return -1.0;
+    float root=sqrt(disc);
+    float t=(-halfB-root)/a;
+    if(t>0.002)return t;
+    t=(-halfB+root)/a;
+    return t>0.002?t:-1.0;
   }
-  float traceBodies(vec3 ro, vec3 rd, out int id) {
-    vec3 moon = moonPosition();
-    float closest = 1e20;
-    id = -1;
-    float t = sphereHit(ro, rd, STAR, 0.38);
-    if (t > 0.0 && t < closest) { closest = t; id = 0; }
-    t = sphereHit(ro, rd, PLANET, PLANET_R);
-    if (t > 0.0 && t < closest) { closest = t; id = 1; }
-    t = sphereHit(ro, rd, moon, 0.29);
-    if (t > 0.0 && t < closest) { closest = t; id = 2; }
-    return id < 0 ? -1.0 : closest;
-  }
-  float traceRoom(vec3 ro, vec3 rd, out int id) {
-    float closest = traceBodies(ro, rd, id);
-    float t;
-    if (abs(rd.y) > 1e-5) {
-      t = (-1.35 - ro.y) / rd.y;
-      if (t > EPS && t < closest) { closest = t; id = 3; }
+
+  float traceScene(vec3 ro,vec3 rd,out int hitId){
+    float nearest=1e20;
+    hitId=-1;
+    for(int i=0;i<3;i++){
+      float t=hitSphere(ro,rd,uBodies[i].xyz,uBodies[i].w);
+      if(t>0.0&&t<nearest){nearest=t;hitId=i;}
     }
-    if (abs(rd.z) > 1e-5) {
-      t = (-4.2 - ro.z) / rd.z;
-      if (t > EPS && t < closest) { closest = t; id = 4; }
+    if(abs(rd.y)>0.0001){
+      float t=(-1.12-ro.y)/rd.y;
+      vec3 p=ro+t*rd;
+      if(t>0.002&&t<nearest&&abs(p.x)<3.0&&p.z> -4.5&&p.z<0.8){nearest=t;hitId=3;}
     }
-    return id < 0 ? -1.0 : closest;
-  }
-  bool blockedToStar(vec3 p, vec3 n) {
-    vec3 toStar = STAR - p;
-    float distanceToStar = length(toStar);
-    vec3 direction = toStar / distanceToStar;
-    int blocker;
-    float t = traceBodies(p + n * 0.008, direction, blocker);
-    return blocker > 0 && t > 0.0 && t < distanceToStar - 0.012;
-  }
-  vec3 shade(vec3 ro, vec3 rd, float t, int id) {
-    vec3 p = ro + t * rd;
-    if (id == 0) {
-      float stripes = 0.92 + 0.08 * sin(p.y * 22.0 + p.x * 7.0);
-      return vec3(1.0, 0.61, 0.19) * stripes;
+    if(abs(rd.z)>0.0001){
+      float t=(-4.5-ro.z)/rd.z;
+      vec3 p=ro+t*rd;
+      if(t>0.002&&t<nearest&&abs(p.x)<3.0&&p.y> -1.12&&p.y<1.85){nearest=t;hitId=4;}
     }
-    vec3 n;
-    vec3 albedo;
-    if (id == 1) {
-      n = normalize(p - PLANET);
-      float bands = 0.5 + 0.5 * sin((p.y / PLANET_R) * 28.0 + 0.35 * sin(p.x * 13.0));
-      albedo = mix(vec3(0.09, 0.29, 0.49), vec3(0.26, 0.66, 0.78), smoothstep(0.54, 0.7, bands));
-    } else if (id == 2) {
-      n = normalize(p - moonPosition());
-      float marks = step(0.68, fract(sin(dot(floor(p * 22.0), vec3(12.1, 78.2, 31.7))) * 43758.5));
-      albedo = mix(vec3(0.34), vec3(0.2), marks * 0.45);
-    } else if (id == 3) {
-      n = vec3(0.0, 1.0, 0.0);
-      float grid = min(min(fract(p.x * 1.5), 1.0 - fract(p.x * 1.5)),
-                       min(fract(p.z * 1.5), 1.0 - fract(p.z * 1.5)));
-      albedo = grid < 0.025 ? vec3(0.16, 0.25, 0.32) : vec3(0.055, 0.075, 0.1);
-    } else {
-      n = vec3(0.0, 0.0, 1.0);
-      float grid = min(min(fract(p.x * 1.5), 1.0 - fract(p.x * 1.5)),
-                       min(fract(p.y * 1.5), 1.0 - fract(p.y * 1.5)));
-      albedo = grid < 0.025 ? vec3(0.13, 0.2, 0.27) : vec3(0.035, 0.05, 0.075);
-    }
-    float direct = max(dot(n, normalize(STAR - p)), 0.0);
-    bool shadowed = uShadows == 1 && blockedToStar(p, n);
-    float ambient = id == 2 ? 0.17 : 0.055;
-    return albedo * (ambient + (shadowed ? 0.0 : direct) * 1.75);
+    return nearest;
   }
-  void main() {
-    vec2 uv = (2.0 * gl_FragCoord.xy - uResolution) / uResolution.y;
-    vec3 forward = normalize(vec3(0.0, -0.02, -1.0));
-    vec3 worldUp = vec3(0.0, 1.0, 0.0);
-    vec3 right = normalize(cross(forward, worldUp));
-    vec3 up = cross(right, forward);
-    vec3 yawRight = right * cos(uYaw) + forward * sin(uYaw);
-    vec3 yawForward = forward * cos(uYaw) - right * sin(uYaw);
-    vec3 direction = normalize(1.72 * yawForward + uv.x * yawRight + uv.y * up * cos(uPitch) + yawForward * sin(uPitch) * uv.y);
+
+  vec3 surfaceColor(int id,vec3 p){
+    if(id==1){
+      float bands=0.76+0.24*sin(18.0*p.y+2.0*sin(4.0*p.x));
+      return uColors[1]*bands;
+    }
+    if(id==3){
+      float tile=mod(floor(p.x*3.0)+floor(p.z*3.0),2.0);
+      return mix(vec3(0.13,0.18,0.24),vec3(0.56,0.63,0.69),tile);
+    }
+    if(id==4)return vec3(0.33,0.39,0.48);
+    return uColors[id];
+  }
+
+  vec3 shade(vec3 ro,vec3 rd,float t,int id){
+    if(id==0)return uColors[0];
+    vec3 p=ro+t*rd;
+    vec3 N=id==3?vec3(0.0,1.0,0.0):id==4?vec3(0.0,0.0,1.0):normalize(p-uBodies[id].xyz);
+    vec3 toStar=uBodies[0].xyz-p;
+    float lightDistance=length(toStar);
+    vec3 L=toStar/lightDistance;
+    float visible=1.0;
+    if(uShadow==1){
+      int blockerId;
+      float blockerT=traceScene(p+N*0.004,L,blockerId);
+      if(blockerId>0&&blockerT<lightDistance-0.004)visible=0.0;
+    }
+    float diffuse=max(dot(N,L),0.0);
+    float power=4.0/(1.0+0.18*lightDistance*lightDistance);
+    float ambient=id==2?0.13:0.045;
+    return surfaceColor(id,p)*(ambient+visible*diffuse*power);
+  }
+
+  vec3 displayColor(vec3 c){return pow(c/(1.0+c),vec3(1.0/2.2));}
+  void main(){
+    vec3 ro=uEye;
+    vec3 rd=cameraRay(gl_FragCoord.xy,ro);
     int id;
-    float t = traceRoom(uEye, direction, id);
-    vec3 color = t > 0.0 ? shade(uEye, direction, t, id) : vec3(0.008, 0.014, 0.028);
-    color = color / (1.0 + color);
-    color = pow(max(color, vec3(0.0)), vec3(1.0 / 2.2));
-    outColor = vec4(color, 1.0);
+    float t=traceScene(ro,rd,id);
+    if(id<0){
+      float sky=0.5+0.5*rd.y;
+      outColor=vec4(vec3(0.015,0.025,0.05)+sky*vec3(0.035,0.055,0.09),1.0);
+      return;
+    }
+    outColor=vec4(displayColor(shade(ro,rd,t,id)),1.0);
   }`;
-  let program;
-  try {
-    program = W.program(gl, vertexSource, fragmentSource);
-  } catch (error) {
-    status.textContent = `셰이더 오류: ${error.message}`;
-    return;
-  }
-  const U = W.uniforms(gl, program, ['uResolution', 'uEye', 'uYaw', 'uPitch', 'uOrbit', 'uShadows']);
+  const program = D.program(gl, VS, FS);
+  const U = D.uniforms(gl, program, ['uRes', 'uEye', 'uShadow', 'uBodies', 'uColors']);
   const vao = gl.createVertexArray();
   gl.bindVertexArray(vao);
-  const eye = [0.2, 1.3, 7.4];
-  let yaw = 0, pitch = -0.08, playing = false, previous = 0;
-  const orbit = document.querySelector('#orbit');
-  const orbitValue = document.querySelector('#orbit-value');
-  const setOrbit = degrees => {
-    const angle = ((degrees % 360) + 360) % 360;
-    orbit.value = String(Math.round(angle));
-    orbitValue.textContent = `${Math.round(angle)}°`;
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  gl.bindVertexArray(null);
+  const S = D.UI('#ui', [
+    { id: 'shadow', type: 'check', label: '그림자 광선', value: true },
+    { id: 'orbit', label: '위성 공전 위치', min: 0, max: 360, step: 1, value: 0, fmt: v => `${Math.round(v)}°` },
+    { id: 'scale', label: '렌더 해상도', min: 0.4, max: 1, step: 0.1, value: 1 }
+  ]);
+  const cam = D.orbit(cv, { dist: 5.8, yaw: 0.48, pitch: 0.20, min: 3.8, max: 9 });
+  document.querySelector('#reset').onclick = () => {
+    cam.dist = 5.8;
+    cam.yaw = 0.48;
+    cam.pitch = 0.20;
   };
-  orbit.addEventListener('input', () => {
-    orbitValue.textContent = `${orbit.value}°`;
-  });
-  document.querySelector('#solar').addEventListener('click', () => { setOrbit(0); yaw = 0; pitch = -0.08; });
-  document.querySelector('#lunar').addEventListener('click', () => { setOrbit(180); yaw = 0.19; pitch = -0.08; });
-  document.querySelector('#play').addEventListener('click', event => {
-    playing = !playing;
-    event.currentTarget.textContent = playing ? '공전 멈춤' : '공전 재생';
-    event.currentTarget.setAttribute('aria-pressed', String(playing));
-  });
-  document.querySelector('#reset').addEventListener('click', () => {
-    eye.splice(0, 3, 0.2, 1.3, 7.4);
-    yaw = 0; pitch = -0.08;
-  });
-  let drag = null;
-  canvas.addEventListener('pointerdown', event => { drag = [event.clientX, event.clientY]; canvas.setPointerCapture(event.pointerId); });
-  canvas.addEventListener('pointermove', event => {
-    if (!drag) return;
-    yaw += (event.clientX - drag[0]) * 0.006;
-    pitch = Math.max(-1.0, Math.min(1.0, pitch + (event.clientY - drag[1]) * 0.005));
-    drag = [event.clientX, event.clientY];
-  });
-  canvas.addEventListener('pointerup', () => { drag = null; });
-  function draw(time) {
-    const width = Math.max(1, Math.floor(canvas.clientWidth * Math.min(devicePixelRatio || 1, 1.5)));
-    const height = Math.max(1, Math.floor(canvas.clientHeight * Math.min(devicePixelRatio || 1, 1.5)));
-    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
-    gl.viewport(0, 0, width, height);
-    gl.useProgram(program);
-    gl.bindVertexArray(vao);
-    gl.uniform2f(U.uResolution, width, height);
-    gl.uniform3fv(U.uEye, eye);
-    gl.uniform1f(U.uYaw, yaw);
-    gl.uniform1f(U.uPitch, pitch);
-    gl.uniform1f(U.uOrbit, Number(orbit.value) * Math.PI / 180);
-    gl.uniform1i(U.uShadows, Number(document.querySelector('#shadow').value));
-    if (playing && previous) setOrbit(Number(orbit.value) + Math.min(time - previous, 40) * 0.035);
-    previous = time;
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    requestAnimationFrame(draw);
+  const bodies = new Float32Array([
+    -2.10, 1.00, 0.70, 0.42,
+    0.45, -0.12, -2.00, 0.78,
+    0.00, 0.00, 0.00, 0.29
+  ]);
+  const colors = new Float32Array([4.0, 2.7, 0.8, 0.50, 0.71, 0.95, 0.82, 0.85, 0.88]);
+  const delta = [bodies[0] - bodies[4], bodies[1] - bodies[5], bodies[2] - bodies[6]];
+  const deltaLength = Math.hypot(...delta);
+  const starward = delta.map(v => v / deltaLength);
+  const sideLength = Math.hypot(starward[0], starward[2]);
+  const sideways = [starward[2] / sideLength, 0, -starward[0] / sideLength];
+  function updateMoon(degrees) {
+    const a = degrees * Math.PI / 180;
+    for (let i = 0; i < 3; i++) {
+      bodies[8 + i] = bodies[4 + i] + 1.50 * (Math.cos(a) * starward[i] + Math.sin(a) * sideways[i]);
+    }
   }
-  status.textContent = `WebGL2 준비 완료 · ${gl.getParameter(gl.RENDERER)}`;
-  requestAnimationFrame(draw);
+  const orbitInput = document.querySelector('.ctl[data-id="orbit"] input');
+  const orbitValue = document.querySelector('.ctl[data-id="orbit"] .val');
+  const playButton = document.querySelector('#play');
+  let playing = false;
+  orbitInput.addEventListener('input', () => {
+    playing = false;
+    playButton.textContent = '공전 재생';
+  });
+  function setOrbit(degrees) {
+    S.orbit = (degrees + 360) % 360;
+    orbitInput.value = Math.round(S.orbit);
+    orbitValue.textContent = `${Math.round(S.orbit)}°`;
+  }
+  document.querySelector('#solar').onclick = () => {
+    playing = false;
+    playButton.textContent = '공전 재생';
+    setOrbit(0);
+    cam.yaw = -0.20;
+    cam.pitch = 0.20;
+    cam.dist = 5.8;
+  };
+  document.querySelector('#lunar').onclick = () => {
+    playing = false;
+    playButton.textContent = '공전 재생';
+    setOrbit(180);
+    cam.yaw = 1.22;
+    cam.pitch = 0.28;
+    cam.dist = 5.8;
+  };
+  playButton.onclick = () => {
+    playing = !playing;
+    playButton.textContent = playing ? '공전 일시정지' : '공전 재생';
+  };
+  let lastKey = '', visible = true;
+  new IntersectionObserver(entries => { visible = entries[0].isIntersecting; }).observe(cv);
+  D.loop((now, dt) => {
+    if (!visible || document.hidden) return;
+    if (playing) setOrbit(S.orbit + 30 * Math.min(dt, 0.05));
+    updateMoon(S.orbit);
+    D.fit(cv, S.scale);
+    const key = [cv.width, cv.height, S.shadow, S.orbit, cam.yaw, cam.pitch, cam.dist].join('|');
+    if (key === lastKey) return;
+    lastKey = key;
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.useProgram(program);
+    gl.uniform2f(U.uRes, cv.width, cv.height);
+    gl.uniform3fv(U.uEye, cam.eye([0, 0, -2]));
+    gl.uniform1i(U.uShadow, S.shadow ? 1 : 0);
+    gl.uniform4fv(U.uBodies, bodies);
+    gl.uniform3fv(U.uColors, colors);
+    gl.bindVertexArray(vao);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+    gl.bindVertexArray(null);
+    const angle = S.orbit;
+    const event = angle < 18 || angle > 342
+      ? '일식: 위성 그림자가 행성에 생깁니다.'
+      : angle > 162 && angle < 198
+        ? '월식: 위성이 행성 그림자에 들어갑니다.'
+        : '식이 아닌 공전 위치입니다.';
+    document.querySelector('#status').textContent = `${event} 카메라 광선 → 구 교차 → 그림자 순서로 확인하세요.`;
+  });
 })();

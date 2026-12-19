@@ -8,7 +8,7 @@
 - [실습 2 — 용암 균열 행성과 사막 행성](task2.html)
 - [출발 코드](w3-start.html)
 
-현재 파일은 로컬에서 검수한 버전이다. 3·4·5·6·7주차 작업을 마친 뒤 함께 배포할 예정이므로 GitHub Pages 주소는 아직 확인하지 않았다.
+Task 1·2 실행 URL은 2026-12-18 GitHub Pages에서 모두 HTTP 200으로 응답했다. 마지막 Pages 빌드는 `main`의 `d39e864`로 2026-12-14에 성공했으며, 현재 로컬 보고서·캡처 변경은 포함되지 않았다. 대표 캡처 `images/task1-spin.png`도 Pages에서 HTTP 404를 반환했다. 따라서 확인한 것은 페이지 주소의 응답뿐이며, 최신 작업본의 배포나 라이브 동작 검수로 간주하지 않는다.
 
 ## 실습 1 — 바닥 위에서 도는 공
 
@@ -24,12 +24,17 @@ M4.multiply(M4.translate(1.9, 1.9, 0), M4.rotateY(time * 0.8))
 
 `?shader=normal`은 프래그먼트 셰이더를 바꿔 정규화한 법선을 `N * 0.5 + 0.5`로 RGB에 표시한다. 음수 성분도 0–1 색 범위로 옮겨 법선 방향을 색으로 볼 수 있다.
 
-**캡처 대기**
+**실행 캡처와 관찰**
 
-- [ ] `task1.html` 기본 화면을 `images/task1-spin.png`로 저장
-- [ ] `task1.html?motion=orbit` 화면을 `images/task1-orbit.png`로 저장
-- [ ] `task1.html?shader=normal` 화면을 `images/task1-normal.png`로 저장
-- [ ] 캡처를 이 보고서에 삽입하고, 자전과 공전의 차이 및 법선 색상의 의미를 확인
+- [x] `task1.html` 기본 화면을 `images/task1-spin.png`로 저장
+- [x] `task1.html?motion=orbit` 화면을 `images/task1-orbit.png`로 저장
+- [x] `task1.html?shader=normal` 화면을 `images/task1-normal.png`로 저장
+
+| 제자리 자전 | 원점 둘레 공전 | 법선 방향 색상 |
+|---|---|---|
+| ![바닥 위에서 자전하는 공](images/task1-spin.png) | ![바닥 위에서 공전하는 공](images/task1-orbit.png) | ![법선 방향을 RGB로 표시한 공](images/task1-normal.png) |
+
+캡처에서 기본 화면은 공이 바닥 위에서 제자리 회전하고, 공전 URL은 위치가 원호를 따라 이동한다. 법선 표시에서는 표면 방향에 따라 RGB가 달라진다. 캡처는 구현 상태 확인용이며 사용자 성능 측정은 하지 않았다.
 
 ## 실습 2 — 서로 다른 두 절차적 행성
 
@@ -133,11 +138,16 @@ void main() {
 }
 ```
 
-**캡처 대기**
+**실행 캡처와 관찰**
 
-- [ ] 용암 행성을 `images/task2-lava.png`로 저장
-- [ ] 사막 행성을 `images/task2-dunes.png`로 저장
-- [ ] 화면 캡처를 이 보고서에 삽입하고, 두 표면의 무늬와 애니메이션을 확인
+- [x] 용암 행성을 `images/task2-lava.png`로 저장
+- [x] 사막 행성을 `images/task2-dunes.png`로 저장
+
+| 용암 균열 행성 | 대각선 사구 행성 |
+|---|---|
+| ![용암 균열 절차 무늬](images/task2-lava.png) | ![사구 절차 무늬](images/task2-dunes.png) |
+
+두 이미지는 실제 렌더링 캔버스의 각 행성을 잘라 비교한 화면이다. 용암은 어두운 암석 사이의 밝은 균열, 사막은 비스듬한 사구 능선과 모래 잔결을 보여 준다. 애니메이션은 실행 페이지에서 별도로 확인한다.
 
 ## 제출 전 확인
 
@@ -146,5 +156,5 @@ void main() {
 - [x] 실습 2에서 이미지 텍스처 없이 두 행성의 표면을 계산
 - [x] `uTime` 애니메이션, 물체 기준 표면 좌표, 낮·밤 조명 구현
 - [x] 실습 1의 곱셈 순서 및 셰이더 변형을 재현하는 URL 제공
-- [ ] 실습 화면을 직접 캡처해 이미지 폴더에 추가
-- [ ] 나중에 배포한 GitHub Pages 페이지와 보고서 주소 확인
+- [x] 실습 화면을 캡처해 이미지 폴더에 추가하고 보고서에 삽입
+- [ ] 최신 보고서·캡처를 포함해 배포한 뒤 GitHub Pages 페이지와 보고서 주소 확인 (현재 Task 1·2 주소는 HTTP 200이나 최신 작업본은 미배포)
